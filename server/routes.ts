@@ -350,13 +350,95 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/webhooks/agent-events", async (req, res) => {
     try {
-      const { sessionId, transcript, tools_called, metadata } = req.body;
+      const { conversation_id, type, transcript, tool_calls, metadata } = req.body;
       
-      // Process ElevenLabs agent events
-      console.log(`Agent event for session ${sessionId}:`, { transcript, tools_called });
+      console.log(`Agent event for conversation ${conversation_id}:`, { type, transcript, tool_calls });
+      
+      // Handle different event types
+      if (type === 'conversation_end') {
+        // Mark call job as completed
+        if (metadata?.jobId) {
+          await storage.updateCallJob(metadata.jobId, { status: "completed" });
+          
+          // Update call record with transcript
+          const calls = await storage.getCallsByJobId(metadata.jobId);
+          if (calls.length > 0) {
+            await storage.updateCall(calls[0].id, {
+              endedAt: new Date(),
+              transcriptText: transcript,
+              outcome: "completed"
+            });
+          }
+        }
+      }
+      
+      // Process tool calls (SMS, disposition marking, scheduling)
+      if (tool_calls && tool_calls.length > 0) {
+        for (const toolCall of tool_calls) {
+          try {
+            switch (toolCall.name) {
+              case 'send_sms':
+                if (metadata?.leadId && toolCall.parameters?.body) {
+                  const lead = await storage.getLeadById(metadata.leadId, metadata.userId);
+                  if (lead) {
+                    console.log(`Sending SMS to ${lead.phone}: ${toolCall.parameters.body}`);
+                    // TODO: Integrate with Twilio SMS API
+                  }
+                }
+                break;
+                
+              case 'mark_disposition':
+                if (metadata?.jobId && toolCall.parameters?.disposition) {
+                  const calls = await storage.getCallsByJobId(metadata.jobId);
+                  if (calls.length > 0) {
+                    await storage.updateCall(calls[0].id, {
+                      disposition: toolCall.parameters.disposition,
+                      transcriptText: toolCall.parameters.notes || transcript
+                    });
+                  }
+                }
+                break;
+                
+              case 'schedule_callback':
+                if (metadata?.leadId && toolCall.parameters?.iso_datetime) {
+                  const campaigns = await storage.getCampaigns(metadata.userId);
+                  const activeCampaign = campaigns.find(c => c.status === "running");
+                  if (activeCampaign) {
+                    await storage.createCallJob({
+                      campaignId: activeCampaign.id,
+                      leadId: metadata.leadId,
+                      status: "scheduled",
+                      scheduledAt: toolCall.parameters.iso_datetime
+                    });
+                  }
+                }
+                break;
+                
+              case 'add_to_suppression':
+                if (metadata?.leadId) {
+                  const lead = await storage.getLeadById(metadata.leadId, metadata.userId);
+                  if (lead) {
+                    await storage.addSuppression({
+                      userId: metadata.userId,
+                      phone: lead.phone
+                    });
+                    // Also mark lead as suppressed
+                    await storage.updateLead(metadata.leadId, metadata.userId, {
+                      suppressed: true
+                    });
+                  }
+                }
+                break;
+            }
+          } catch (toolError) {
+            console.error(`Error processing tool call ${toolCall.name}:`, toolError);
+          }
+        }
+      }
       
       res.status(200).json({ received: true });
     } catch (error) {
+      console.error("Agent webhook error:", error);
       res.status(500).json({ message: "Failed to process agent webhook" });
     }
   });
@@ -365,7 +447,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/jobs/tick", async (req, res) => {
     try {
       const adminSecret = req.headers['x-admin-secret'];
-      if (adminSecret !== process.env.ADMIN_SECRET) {
+      if (adminSecret !== (process.env.ADMIN_SECRET || "dev-secret")) {
         return res.status(401).json({ message: "Unauthorized" });
       }
 
@@ -389,12 +471,45 @@ export async function registerRoutes(app: Express): Promise<Server> {
         try {
           await storage.updateCallJob(job.id, { status: "dialing" });
           
-          // This would integrate with ElevenLabs real-time API
-          console.log(`Starting call for job ${job.id} to ${lead.phone}`);
+          // Get user's Twilio phone number
+          const user = await storage.getUser(campaign.userId!);
+          if (!user?.twilioPhone) {
+            throw new Error("No Twilio phone number allocated for user");
+          }
+
+          // Start ElevenLabs call
+          const elevenLabsResponse = await fetch('https://api.elevenlabs.io/v1/convai/conversations', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'xi-api-key': process.env.ELEVENLABS_API_KEY!
+            },
+            body: JSON.stringify({
+              agent_id: process.env.ELEVENLABS_AGENT_ID!,
+              phone_number: lead.phone,
+              caller_id: user.twilioPhone,
+              metadata: {
+                userId: campaign.userId,
+                campaignId: job.campaignId,
+                leadId: job.leadId,
+                jobId: job.id,
+                leadName: lead.name,
+                bookingLink: user.bookingLink
+              }
+            })
+          });
+
+          if (!elevenLabsResponse.ok) {
+            throw new Error(`ElevenLabs API error: ${elevenLabsResponse.statusText}`);
+          }
+
+          const callData = await elevenLabsResponse.json();
+          console.log(`Started ElevenLabs call for job ${job.id} to ${lead.phone}, conversation ID: ${callData.conversation_id}`);
           
-          // Create call record
+          // Create call record with conversation ID
           await storage.createCall({
             jobId: job.id,
+            twilioCallSid: callData.conversation_id, // Store ElevenLabs conversation ID
             startedAt: new Date()
           });
           
