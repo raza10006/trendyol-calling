@@ -1,0 +1,264 @@
+import { useState } from "react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Upload, Download, Edit } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { FileDropzone } from "@/components/ui/file-dropzone";
+import type { Lead } from "@shared/schema";
+
+export default function Leads() {
+  const [searchTerm, setSearchTerm] = useState("");
+  const [tagFilter, setTagFilter] = useState("all");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [page, setPage] = useState(1);
+  const [showUpload, setShowUpload] = useState(false);
+
+  const { data: leads = [], isLoading } = useQuery({
+    queryKey: ["/api/leads", { page, limit: 50 }],
+  });
+
+  const filteredLeads = (leads as Lead[]).filter((lead) => {
+    const matchesSearch = !searchTerm || 
+      lead.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      lead.phone.includes(searchTerm);
+    
+    const matchesTag = tagFilter === "all" || 
+      (lead.tags && lead.tags.includes(tagFilter));
+    
+    const matchesStatus = statusFilter === "all" ||
+      (statusFilter === "active" && !lead.suppressed) ||
+      (statusFilter === "suppressed" && lead.suppressed);
+
+    return matchesSearch && matchesTag && matchesStatus;
+  });
+
+  const getTagVariant = (tag: string) => {
+    switch (tag) {
+      case "Hot Lead":
+        return "bg-chart-1/10 text-chart-1";
+      case "Follow Up":
+        return "bg-chart-3/10 text-chart-3";
+      case "Cold Lead":
+        return "bg-muted text-muted-foreground";
+      default:
+        return "bg-secondary text-secondary-foreground";
+    }
+  };
+
+  const handleFileUpload = (files: File[]) => {
+    // TODO: Implement CSV parsing and lead import
+    console.log("Files uploaded:", files);
+    setShowUpload(false);
+  };
+
+  if (isLoading) {
+    return (
+      <div className="p-6">
+        <div className="animate-pulse space-y-4">
+          <div className="h-8 bg-muted rounded w-1/4"></div>
+          <div className="h-4 bg-muted rounded w-1/2"></div>
+          <div className="h-32 bg-muted rounded"></div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="p-6">
+      <div className="flex items-center justify-between mb-6">
+        <div>
+          <h2 className="text-2xl font-bold text-foreground">Leads</h2>
+          <p className="text-muted-foreground">Manage your lead database</p>
+        </div>
+        <div className="flex items-center space-x-3">
+          <Button 
+            variant="secondary"
+            data-testid="button-export-csv"
+          >
+            <Download className="w-4 h-4 mr-2" />
+            Export CSV
+          </Button>
+          <Button 
+            onClick={() => setShowUpload(true)}
+            data-testid="button-import-leads"
+          >
+            <Upload className="w-4 h-4 mr-2" />
+            Import Leads
+          </Button>
+        </div>
+      </div>
+
+      {/* Upload Modal */}
+      {showUpload && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+          <Card className="w-full max-w-md mx-4">
+            <CardHeader>
+              <CardTitle>Import Leads</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <FileDropzone
+                onFilesSelected={handleFileUpload}
+                acceptedFileTypes=".csv"
+                maxFiles={1}
+                className="mb-4"
+              />
+              <div className="flex justify-end space-x-2">
+                <Button 
+                  variant="outline" 
+                  onClick={() => setShowUpload(false)}
+                  data-testid="button-cancel-upload"
+                >
+                  Cancel
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
+      {/* Search and Filters */}
+      <Card className="mb-6">
+        <CardContent className="p-4">
+          <div className="flex items-center space-x-4">
+            <div className="flex-1">
+              <Input 
+                placeholder="Search leads..." 
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                data-testid="input-search-leads"
+              />
+            </div>
+            <Select value={tagFilter} onValueChange={setTagFilter}>
+              <SelectTrigger className="w-32" data-testid="select-tag-filter">
+                <SelectValue placeholder="All Tags" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Tags</SelectItem>
+                <SelectItem value="Hot Lead">Hot Lead</SelectItem>
+                <SelectItem value="Follow Up">Follow Up</SelectItem>
+                <SelectItem value="Cold Lead">Cold Lead</SelectItem>
+              </SelectContent>
+            </Select>
+            <Select value={statusFilter} onValueChange={setStatusFilter}>
+              <SelectTrigger className="w-32" data-testid="select-status-filter">
+                <SelectValue placeholder="All Status" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Status</SelectItem>
+                <SelectItem value="active">Active</SelectItem>
+                <SelectItem value="suppressed">Suppressed</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Leads Table */}
+      <Card>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead className="w-12">
+                <Checkbox data-testid="checkbox-select-all" />
+              </TableHead>
+              <TableHead>Name</TableHead>
+              <TableHead>Phone</TableHead>
+              <TableHead>Tags</TableHead>
+              <TableHead>Status</TableHead>
+              <TableHead>Added</TableHead>
+              <TableHead>Actions</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {filteredLeads.map((lead) => (
+              <TableRow key={lead.id} className="hover:bg-muted/50">
+                <TableCell>
+                  <Checkbox data-testid={`checkbox-lead-${lead.id}`} />
+                </TableCell>
+                <TableCell>
+                  <div>
+                    <p className="font-medium text-foreground">{lead.name || "Unknown"}</p>
+                    <p className="text-sm text-muted-foreground">lead@example.com</p>
+                  </div>
+                </TableCell>
+                <TableCell className="text-foreground">{lead.phone}</TableCell>
+                <TableCell>
+                  {lead.tags && lead.tags.length > 0 && (
+                    <Badge 
+                      className={getTagVariant(lead.tags[0])}
+                      data-testid={`tag-${lead.id}`}
+                    >
+                      {lead.tags[0]}
+                    </Badge>
+                  )}
+                </TableCell>
+                <TableCell>
+                  <Badge 
+                    className={lead.suppressed 
+                      ? "bg-destructive/10 text-destructive" 
+                      : "bg-chart-2/10 text-chart-2"
+                    }
+                    data-testid={`status-${lead.id}`}
+                  >
+                    {lead.suppressed ? "Suppressed" : "Active"}
+                  </Badge>
+                </TableCell>
+                <TableCell className="text-muted-foreground">
+                  {new Date(lead.createdAt!).toLocaleDateString()}
+                </TableCell>
+                <TableCell>
+                  <Button 
+                    variant="ghost" 
+                    size="sm"
+                    data-testid={`button-edit-${lead.id}`}
+                  >
+                    <Edit className="w-4 h-4" />
+                  </Button>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </Card>
+
+      {/* Pagination */}
+      <div className="flex items-center justify-between mt-6">
+        <p className="text-sm text-muted-foreground">
+          Showing {filteredLeads.length} of {leads.length} results
+        </p>
+        <div className="flex items-center space-x-2">
+          <Button 
+            variant="outline" 
+            size="sm" 
+            disabled={page === 1}
+            onClick={() => setPage(p => Math.max(1, p - 1))}
+            data-testid="button-previous-page"
+          >
+            Previous
+          </Button>
+          <Button 
+            variant="outline" 
+            size="sm" 
+            className="bg-primary text-primary-foreground"
+            data-testid="button-current-page"
+          >
+            {page}
+          </Button>
+          <Button 
+            variant="outline" 
+            size="sm"
+            onClick={() => setPage(p => p + 1)}
+            data-testid="button-next-page"
+          >
+            Next
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,428 @@
+import type { Express, Request, Response, NextFunction } from "express";
+import { createServer, type Server } from "http";
+import { storage } from "./storage";
+import { insertLeadSchema, insertCampaignSchema, insertCallJobSchema } from "@shared/schema";
+import { z } from "zod";
+import crypto from "crypto";
+
+// Extend Express Request type to include userId
+declare global {
+  namespace Express {
+    interface Request {
+      userId: string;
+      user?: any;
+    }
+  }
+}
+
+// Middleware to verify authentication
+const requireAuth = (req: any, res: any, next: any) => {
+  const userId = req.headers['x-user-id'];
+  if (!userId) {
+    return res.status(401).json({ message: "Authentication required" });
+  }
+  req.userId = userId;
+  next();
+};
+
+// Middleware to verify active subscription
+const requireActiveSubscription = async (req: any, res: any, next: any) => {
+  try {
+    const user = await storage.getUser(req.userId);
+    if (!user || !user.isActiveSubscriber) {
+      return res.status(403).json({ message: "Active subscription required" });
+    }
+    req.user = user;
+    next();
+  } catch (error) {
+    res.status(500).json({ message: "Failed to verify subscription" });
+  }
+};
+
+export async function registerRoutes(app: Express): Promise<Server> {
+  // Health check
+  app.get("/api/healthz", (req, res) => {
+    res.status(200).json({ status: "ok" });
+  });
+
+  // Auth endpoints
+  app.post("/api/auth/user", requireAuth, async (req, res) => {
+    try {
+      const { email } = req.body;
+      let user = await storage.getUserByEmail(email);
+      
+      if (!user) {
+        user = await storage.createUser({
+          email,
+          plan: "free",
+          isActiveSubscriber: false
+        });
+      }
+      
+      res.json(user);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to get or create user" });
+    }
+  });
+
+  // Billing endpoints
+  app.post("/api/billing/create-checkout-session", requireAuth, async (req, res) => {
+    try {
+      // Create Payoneer checkout session
+      const merchantId = process.env.PAYONEER_MERCHANT_ID;
+      const apiKey = process.env.PAYONEER_API_KEY;
+      const baseUrl = process.env.APP_BASE_URL;
+      
+      if (!merchantId || !apiKey) {
+        return res.status(500).json({ message: "Payment configuration missing" });
+      }
+
+      // This would integrate with Payoneer's actual API
+      const checkoutSession = {
+        sessionId: `session_${Date.now()}`,
+        redirectUrl: `${baseUrl}/dashboard?payment=success`,
+        amount: 10000, // $100.00 in cents
+        currency: "USD"
+      };
+
+      res.json({ redirectUrl: checkoutSession.redirectUrl });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to create checkout session" });
+    }
+  });
+
+  app.post("/api/webhooks/payoneer", async (req, res) => {
+    try {
+      const signature = req.headers['x-payoneer-signature'];
+      const webhookSecret = process.env.PAYONEER_WEBHOOK_SECRET;
+      
+      // Verify webhook signature
+      const expectedSignature = crypto
+        .createHmac('sha256', webhookSecret || '')
+        .update(JSON.stringify(req.body))
+        .digest('hex');
+      
+      if (signature !== expectedSignature) {
+        return res.status(401).json({ message: "Invalid signature" });
+      }
+
+      const { event, userId } = req.body;
+      
+      if (event === 'subscription_activated') {
+        await storage.updateUser(userId, {
+          isActiveSubscriber: true,
+          plan: 'pro'
+        });
+      } else if (event === 'subscription_cancelled' || event === 'subscription_expired') {
+        await storage.updateUser(userId, {
+          isActiveSubscriber: false
+        });
+      }
+
+      res.status(200).json({ received: true });
+    } catch (error) {
+      res.status(500).json({ message: "Webhook processing failed" });
+    }
+  });
+
+  // Phone number allocation
+  app.post("/api/numbers/allocate", requireAuth, requireActiveSubscription, async (req, res) => {
+    try {
+      const twilioSid = process.env.TWILIO_ACCOUNT_SID;
+      const twilioToken = process.env.TWILIO_AUTH_TOKEN;
+      
+      if (!twilioSid || !twilioToken) {
+        return res.status(500).json({ message: "Twilio configuration missing" });
+      }
+
+      // This would integrate with Twilio's actual API to purchase/allocate a number
+      const phoneNumber = "+15551234567"; // Mock for now
+      
+      await storage.updateUser(req.userId, {
+        twilioPhone: phoneNumber
+      });
+
+      res.json({ phoneNumber });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to allocate phone number" });
+    }
+  });
+
+  // Leads endpoints
+  app.get("/api/leads", requireAuth, requireActiveSubscription, async (req, res) => {
+    try {
+      const page = parseInt(req.query.page as string) || 1;
+      const limit = parseInt(req.query.limit as string) || 50;
+      const offset = (page - 1) * limit;
+      
+      const leads = await storage.getLeads(req.userId, limit, offset);
+      res.json(leads);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch leads" });
+    }
+  });
+
+  app.post("/api/leads/import", requireAuth, requireActiveSubscription, async (req, res) => {
+    try {
+      const { leads: leadsData } = req.body;
+      
+      if (!Array.isArray(leadsData)) {
+        return res.status(400).json({ message: "Invalid leads data" });
+      }
+
+      const validatedLeads = leadsData.map(lead => ({
+        ...insertLeadSchema.parse(lead),
+        userId: req.userId
+      }));
+
+      const createdLeads = await storage.createLeads(validatedLeads);
+      res.json({ imported: createdLeads.length, leads: createdLeads });
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Invalid lead data", errors: error.errors });
+      }
+      res.status(500).json({ message: "Failed to import leads" });
+    }
+  });
+
+  // Campaigns endpoints
+  app.get("/api/campaigns", requireAuth, requireActiveSubscription, async (req, res) => {
+    try {
+      const campaigns = await storage.getCampaigns(req.userId);
+      res.json(campaigns);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch campaigns" });
+    }
+  });
+
+  app.post("/api/campaigns", requireAuth, requireActiveSubscription, async (req, res) => {
+    try {
+      const campaignData = insertCampaignSchema.parse({
+        ...req.body,
+        userId: req.userId
+      });
+
+      const campaign = await storage.createCampaign(campaignData);
+      res.json(campaign);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Invalid campaign data", errors: error.errors });
+      }
+      res.status(500).json({ message: "Failed to create campaign" });
+    }
+  });
+
+  app.post("/api/campaigns/:id/start", requireAuth, requireActiveSubscription, async (req, res) => {
+    try {
+      const campaign = await storage.updateCampaign(req.params.id, req.userId, {
+        status: "running"
+      });
+      
+      if (!campaign) {
+        return res.status(404).json({ message: "Campaign not found" });
+      }
+
+      res.json(campaign);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to start campaign" });
+    }
+  });
+
+  app.post("/api/campaigns/:id/pause", requireAuth, requireActiveSubscription, async (req, res) => {
+    try {
+      const campaign = await storage.updateCampaign(req.params.id, req.userId, {
+        status: "paused"
+      });
+      
+      if (!campaign) {
+        return res.status(404).json({ message: "Campaign not found" });
+      }
+
+      res.json(campaign);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to pause campaign" });
+    }
+  });
+
+  app.get("/api/campaigns/:id/stats", requireAuth, requireActiveSubscription, async (req, res) => {
+    try {
+      const campaign = await storage.getCampaignById(req.params.id, req.userId);
+      if (!campaign) {
+        return res.status(404).json({ message: "Campaign not found" });
+      }
+
+      const stats = await storage.getCampaignStats(req.params.id);
+      res.json(stats);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch campaign stats" });
+    }
+  });
+
+  // Actions endpoints
+  app.post("/api/actions/send-sms", requireAuth, requireActiveSubscription, async (req, res) => {
+    try {
+      const { leadId, body } = req.body;
+      
+      const lead = await storage.getLeadById(leadId, req.userId);
+      if (!lead) {
+        return res.status(404).json({ message: "Lead not found" });
+      }
+
+      // This would integrate with Twilio's SMS API
+      console.log(`Sending SMS to ${lead.phone}: ${body}`);
+      
+      res.json({ sent: true });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to send SMS" });
+    }
+  });
+
+  app.post("/api/actions/mark-disposition", requireAuth, requireActiveSubscription, async (req, res) => {
+    try {
+      const { jobId, disposition, notes } = req.body;
+      
+      const job = await storage.updateCallJob(jobId, {
+        status: "completed"
+      });
+
+      if (!job) {
+        return res.status(404).json({ message: "Call job not found" });
+      }
+
+      // Update the call record with disposition
+      const calls = await storage.getCallsByJobId(jobId);
+      if (calls.length > 0) {
+        await storage.updateCall(calls[0].id, {
+          disposition,
+          transcriptText: notes
+        });
+      }
+
+      res.json({ updated: true });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to mark disposition" });
+    }
+  });
+
+  app.post("/api/actions/schedule-callback", requireAuth, requireActiveSubscription, async (req, res) => {
+    try {
+      const { leadId, isoDatetime } = req.body;
+      
+      const lead = await storage.getLeadById(leadId, req.userId);
+      if (!lead) {
+        return res.status(404).json({ message: "Lead not found" });
+      }
+
+      // Find an active campaign for this user (simplified)
+      const campaigns = await storage.getCampaigns(req.userId);
+      const activeCampaign = campaigns.find(c => c.status === "running");
+      
+      if (!activeCampaign) {
+        return res.status(400).json({ message: "No active campaign found" });
+      }
+
+      const job = await storage.createCallJob({
+        campaignId: activeCampaign.id,
+        leadId: leadId,
+        status: "scheduled",
+        scheduledAt: isoDatetime
+      });
+
+      res.json(job);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to schedule callback" });
+    }
+  });
+
+  // Webhook endpoints
+  app.post("/api/webhooks/twilio-status", async (req, res) => {
+    try {
+      const { CallSid, CallStatus, CallDuration } = req.body;
+      
+      // Update call records based on Twilio status updates
+      console.log(`Twilio status update: ${CallSid} - ${CallStatus}`);
+      
+      res.status(200).json({ received: true });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to process Twilio webhook" });
+    }
+  });
+
+  app.post("/api/webhooks/agent-events", async (req, res) => {
+    try {
+      const { sessionId, transcript, tools_called, metadata } = req.body;
+      
+      // Process ElevenLabs agent events
+      console.log(`Agent event for session ${sessionId}:`, { transcript, tools_called });
+      
+      res.status(200).json({ received: true });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to process agent webhook" });
+    }
+  });
+
+  // Job orchestration (internal endpoint)
+  app.post("/api/jobs/tick", async (req, res) => {
+    try {
+      const adminSecret = req.headers['x-admin-secret'];
+      if (adminSecret !== process.env.ADMIN_SECRET) {
+        return res.status(401).json({ message: "Unauthorized" });
+      }
+
+      const maxConcurrency = parseInt(process.env.MAX_CONCURRENCY || "20");
+      
+      // Get pending jobs and process them
+      const pendingJobs = await storage.getPendingCallJobs(maxConcurrency);
+      
+      for (const job of pendingJobs) {
+        // Check if lead is suppressed
+        const campaign = await storage.getCampaignById(job.campaignId!, ""); // Skip user check for system operations
+        if (!campaign) continue;
+
+        const lead = await storage.getLeadById(job.leadId!, campaign.userId!);
+        if (!lead || lead.suppressed) continue;
+
+        const isPhoneSuppressed = await storage.isPhoneSuppressed(campaign.userId!, lead.phone);
+        if (isPhoneSuppressed) continue;
+
+        // Start call via ElevenLabs
+        try {
+          await storage.updateCallJob(job.id, { status: "dialing" });
+          
+          // This would integrate with ElevenLabs real-time API
+          console.log(`Starting call for job ${job.id} to ${lead.phone}`);
+          
+          // Create call record
+          await storage.createCall({
+            jobId: job.id,
+            startedAt: new Date()
+          });
+          
+        } catch (error) {
+          await storage.updateCallJob(job.id, {
+            status: "failed",
+            lastError: error instanceof Error ? error.message : "Unknown error",
+            attempts: (job.attempts || 0) + 1
+          });
+        }
+      }
+
+      res.json({ processed: pendingJobs.length });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to process jobs" });
+    }
+  });
+
+  // User stats endpoint
+  app.get("/api/user/stats", requireAuth, requireActiveSubscription, async (req, res) => {
+    try {
+      const stats = await storage.getUserStats(req.userId);
+      res.json(stats);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch user stats" });
+    }
+  });
+
+  const httpServer = createServer(app);
+  return httpServer;
+}
