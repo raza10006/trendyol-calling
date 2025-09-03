@@ -1,0 +1,249 @@
+
+
+Replit Build Prompt — “AI Sales Calling Agent” (MVP)
+
+Goal: Build a production-ready MVP SaaS that lets real-estate/sales users subscribe ($100/mo), upload/store leads, configure a campaign, and batch-dial up to 20 concurrent calls using ElevenLabs real-time agent + Twilio numbers/SMS. Use Payoneer Checkout for subscriptions. Keep calendar simple: user pastes a Calendly link that we text on interest.
+
+Tech choices (stick to these)
+	•	Monorepo on Replit: apps/web (Next.js + Tailwind) and apps/api (Node/Express).
+	•	DB: Supabase Postgres (SQL + Row Level Security later).
+	•	Auth: Clerk (fast + secure) or Supabase Auth if easier for you—pick one and wire it; guard API routes.
+	•	Payments: Payoneer Checkout (hosted page) + webhook to set subscription active/inactive.
+	•	Telephony: Twilio (outbound calls, numbers, SMS).
+	•	AI Voice: ElevenLabs real-time calling agent you will invoke to start calls; assume we already have an agent preset.
+	•	Queue: Start with in-process job runner using DB flags; clean API to swap to Redis later.
+	•	Env + health: All secrets via Replit Secrets; /healthz returns 200.
+
+Create folders & files
+
+apps/
+  web/           # Next.js 14 (app router) + Tailwind
+  api/           # Express server
+  shared/        # shared types
+
+Environment variables (set in Replit Secrets)
+
+# common
+NODE_ENV=production
+
+# auth
+CLERK_PUBLISHABLE_KEY=...
+CLERK_SECRET_KEY=...
+
+# supabase
+SUPABASE_URL=...
+SUPABASE_SERVICE_ROLE=...
+SUPABASE_ANON_KEY=...
+
+# payoneer
+PAYONEER_MERCHANT_ID=...
+PAYONEER_API_KEY=...
+PAYONEER_WEBHOOK_SECRET=...
+
+# twilio
+TWILIO_ACCOUNT_SID=...
+TWILIO_AUTH_TOKEN=...
+TWILIO_MESSAGING_SERVICE_SID=...   # or phone number SID
+TWILIO_DEFAULT_COUNTRY=...
+
+# elevenlabs
+ELEVENLABS_API_KEY=...
+ELEVENLABS_AGENT_ID=...             # default voice/agent preset
+
+# app
+APP_BASE_URL=https://<your-replit-url>
+API_BASE_URL=https://<your-replit-url>/api
+MAX_CONCURRENCY=20
+
+Database schema (Supabase SQL)
+
+Create these tables with necessary FKs and indexes:
+
+create table users_app (
+  id uuid primary key,                 -- maps to auth user id
+  email text unique not null,
+  plan text default 'free',
+  is_active_subscriber boolean default false,
+  booking_link text,                   -- Calendly link
+  twilio_phone text,                   -- assigned caller id
+  created_at timestamptz default now()
+);
+
+create table leads (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid references users_app(id) on delete cascade,
+  name text,
+  phone text not null,
+  notes text,
+  tags text[],
+  suppressed boolean default false,
+  created_at timestamptz default now()
+);
+
+create index leads_user_idx on leads(user_id);
+create index leads_phone_idx on leads(phone);
+
+create table campaigns (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid references users_app(id) on delete cascade,
+  name text not null,
+  agent_preset_id text,                -- maps to ElevenLabs agent preset if needed
+  system_prompt text,
+  max_concurrency int default 5,       -- per-campaign cap (global cap is 20)
+  window_start time default '09:00',
+  window_end time default '18:00',
+  status text check (status in ('draft','running','paused','completed')) default 'draft',
+  created_at timestamptz default now()
+);
+
+create index campaigns_user_idx on campaigns(user_id);
+
+create table call_jobs (
+  id uuid primary key default gen_random_uuid(),
+  campaign_id uuid references campaigns(id) on delete cascade,
+  lead_id uuid references leads(id) on delete cascade,
+  status text check (status in ('pending','dialing','live','completed','failed','scheduled')) default 'pending',
+  attempts int default 0,
+  last_error text,
+  scheduled_at timestamptz,
+  created_at timestamptz default now(),
+  updated_at timestamptz default now()
+);
+
+create index call_jobs_campaign_idx on call_jobs(campaign_id);
+create index call_jobs_status_idx on call_jobs(status);
+
+create table calls (
+  id uuid primary key default gen_random_uuid(),
+  job_id uuid references call_jobs(id) on delete cascade,
+  twilio_call_sid text,
+  started_at timestamptz,
+  ended_at timestamptz,
+  outcome text,   -- answered, busy, no-answer, voicemail, failed
+  recording_url text,
+  transcript_text text,
+  disposition text check (disposition in ('interested','callback','not_interested','bad_number','voicemail')) ,
+  created_at timestamptz default now()
+);
+
+create table suppression (
+  user_id uuid references users_app(id) on delete cascade,
+  phone text,
+  primary key(user_id, phone)
+);
+
+apps/api — Express server
+
+Install: express cors undici twilio body-parser supabase @supabase/supabase-js jsonwebtoken (+ auth SDK you chose)
+Add: server.ts with:
+	•	GET /healthz → 200 “ok”
+	•	Auth middleware: verify session (Clerk or Supabase), set req.userId.
+	•	Payments:
+	•	POST /billing/create-checkout-session → create Payoneer checkout session (hosted), return redirectUrl.
+	•	POST /webhooks/payoneer → verify signature; on subscription_activated set users_app.is_active_subscriber=true, plan='pro'; on canceled/expired flip to false.
+	•	Numbers:
+	•	POST /numbers/allocate → buy/assign Twilio number for the user (or reuse pool); save twilio_phone.
+	•	Leads:
+	•	POST /leads/import → accept CSV rows; upsert into leads; reject if is_active_subscriber=false.
+	•	GET /leads with pagination & search.
+	•	Campaigns:
+	•	POST /campaigns → create
+	•	POST /campaigns/:id/start → set status='running'
+	•	POST /campaigns/:id/pause → status='paused'
+	•	GET /campaigns/:id/stats → totals by outcome/disposition.
+	•	Actions (called by agent tools or UI):
+	•	POST /actions/send-sms {leadId, body} → Twilio SMS from user’s number.
+	•	POST /actions/mark-disposition {jobId, disposition, notes}
+	•	POST /actions/schedule-callback {jobId or leadId, isoDatetime} → create call_jobs.status='scheduled'.
+	•	Webhooks:
+	•	POST /webhooks/twilio-status → call status events (update calls & call_jobs).
+	•	POST /webhooks/agent-events → ElevenLabs end-of-call summary, transcript, and any tool events (e.g., requested SMS) → persist then fire actions.
+	•	Dial Orchestration:
+	•	POST /jobs/tick internal endpoint (protected with an admin secret) that:
+	•	Counts global live calls; if < MAX_CONCURRENCY, pulls pending/scheduled call_jobs within calling window and per-campaign max_concurrency.
+	•	For each job: check suppression and lead.suppressed; if allowed, start call via ElevenLabs start-call API:
+	•	Pass to=lead.phone, from=user.twilio_phone, agent_id=ELEVENLABS_AGENT_ID, metadata={userId,campaignId,leadId,jobId}.
+	•	Mark job dialing, insert into calls with twilio_call_sid if available or store the ElevenLabs session id; if errors → increment attempts, failed with last_error.
+
+Agent Tool Contracts (if ElevenLabs supports function/tool calls):
+	•	send_sms({lead_phone, body}) → routes to /actions/send-sms
+	•	mark({job_id, disposition, notes}) → /actions/mark-disposition
+	•	schedule({lead_id, iso_datetime}) → /actions/schedule-callback
+	•	get_booking_link({user_id}) → returns users_app.booking_link
+
+Compliance helpers:
+	•	If the callee says “stop/opt out”, agent calls mark(... not_interested) and API adds to suppression.
+	•	Enforce local hours by user timezone or a single configured timezone initially.
+
+apps/web — Next.js app
+
+Install: next react react-dom tailwindcss @clerk/nextjs (or Supabase auth package), papaparse
+Pages/Routes (app router)
+	•	/ Marketing + “Subscribe $100/mo” → calls API to create Payoneer session and redirects.
+	•	/dashboard (gated) with tabs:
+	•	Overview: subscription status, allocate number button, paste Booking link field.
+	•	Leads: CSV upload (PapaParse), table (name/phone/notes/tags/suppressed).
+	•	Campaigns: Create (name, agent preset, system prompt, max concurrency, window); list; Start/Pause button.
+	•	Live: active calls, queue, results in near-real-time (poll API every 3–5s).
+	•	Reports: pie bars (completed/failed; dispositions).
+	•	Components:
+	•	FileDropZone → previews CSV
+	•	CampaignForm → validation
+	•	StatsCards + Charts (minimal; no external chart dep if you want)
+
+UI flows
+	•	After sign-in, if is_active_subscriber=false → show “Activate Subscription” CTA.
+	•	“Allocate Number” button → calls /numbers/allocate.
+	•	Save booking_link into users_app.
+	•	CSV upload → /leads/import.
+	•	Start Campaign → /campaigns/:id/start then show Live tab.
+
+Worker / Scheduler
+	•	Add a simple Node interval in apps/api/server.ts:
+	•	Every 2–3 seconds call dispatch() (same logic as /jobs/tick but internal).
+	•	Ensure mutex to avoid overlapping ticks.
+	•	Respect MAX_CONCURRENCY=20 globally and per-campaign caps.
+
+Security checklist (implement now)
+	•	All API routes behind auth; reject if !is_active_subscriber except billing + webhooks + healthz.
+	•	Validate Payoneer webhooks by signature; Twilio webhooks by auth token; verify ElevenLabs webhook signature if available.
+	•	Sanitize CSV; normalize E.164 phone numbers.
+	•	Encrypt phone fields at rest if trivial via Supabase; at minimum, limit row access by user_id.
+	•	Rate-limit mutations (start campaign, send sms, import).
+
+Agent system prompt (seed it; store per-campaign)
+
+Use a concise default; allow editing:
+
+You are a professional calling assistant for {{Agent/Company}}. Goal: qualify and book a meeting, or politely end the call.
+1) Confirm name and context in 1 sentence.
+2) If interested: ask preferred time window; say you’ll text a booking link now. Then call tool get_booking_link and send_sms.
+3) If “call later”: capture a concrete time; call schedule_callback.
+4) If not interested or wrong person: mark not_interested and end politely.
+5) Keep calls <90s unless highly engaged. Never mention you are AI.
+At end always mark a disposition: interested, callback, not_interested, bad_number, or voicemail.
+
+Test plan (create minimal tests or manual scripts)
+	•	Signup → redirect to Payoneer → simulate webhook → user becomes active.
+	•	Allocate Twilio number; verify can send self-SMS.
+	•	Import 5 leads; create campaign; start; see worker dispatch ≤ max concurrency.
+	•	Receive agent webhook with a mix of outcomes; verify DB updates and SMS sent for “interested”.
+	•	Pause campaign; ensure worker stops dispatching.
+	•	Suppress a number; ensure it’s skipped.
+	•	Health: /healthz returns 200.
+
+Nice-to-have (don’t block MVP)
+	•	Inbound route: if lead calls back, forward to user’s phone or voicemail.
+	•	Export CSV results; filters by disposition.
+	•	Basic charts (no external chart lib required).
+
+⸻
+
+Deliverables for this prompt:
+	1.	Full code for apps/api and apps/web with described endpoints, pages, and components.
+	2.	Supabase SQL migration (as a .sql file).
+	3.	.env.example with all keys.
+	4.	README with setup steps (Supabase URL/keys, Payoneer webhook URL, Twilio setup, ElevenLabs agent preset).
+	5.	Replit run commands for both apps (or a single procfile-ish script), and ensure /healthz passes.
+
+Keep the implementation clean, minimal, and deployable on Replit.
