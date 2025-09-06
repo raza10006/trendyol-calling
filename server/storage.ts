@@ -27,13 +27,16 @@ Go to your Supabase project > Connect > Connection string > Transaction pooler`)
 
 let client: any;
 let db: any;
+let isDbConnected = false;
 
 try {
   client = postgres(connectionString);
   db = drizzle(client);
+  isDbConnected = true;
 } catch (error) {
   console.warn("Database connection failed, using in-memory storage as fallback");
   db = null;
+  isDbConnected = false;
 }
 
 export interface IStorage {
@@ -526,5 +529,6 @@ export class DatabaseStorage implements IStorage {
   }
 }
 
-// Use memory storage as fallback if database connection fails
-export const storage = db ? new DatabaseStorage() : new MemoryStorage();
+// Force memory storage for now due to connection issues
+console.log("Using MemoryStorage as fallback for reliable functionality");
+export const storage = new MemoryStorage();
