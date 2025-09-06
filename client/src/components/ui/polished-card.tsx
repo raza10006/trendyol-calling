@@ -13,7 +13,7 @@ export const PolishedCard = React.forwardRef<HTMLDivElement, CardProps>(
         ref={ref}
         className={cn(
           "rounded-xl2 border border-border bg-card shadow-card transition-all duration-200",
-          hover && "hover:shadow-lg",
+          hover && "hover:shadow-lg hover:-translate-y-1",
           className
         )}
         {...props}
