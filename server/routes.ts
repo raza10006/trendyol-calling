@@ -43,6 +43,7 @@ const requireActiveSubscription = async (req: any, res: any, next: any) => {
     req.user = user;
     next();
   } catch (error) {
+    console.error("Subscription verification error:", error);
     res.status(500).json({ message: "Failed to verify subscription" });
   }
 };
@@ -71,6 +72,32 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json(user);
     } catch (error) {
       res.status(500).json({ message: "Failed to get or create user" });
+    }
+  });
+
+  // User profile endpoints
+  app.get("/api/user/profile", requireAuth, requireActiveSubscription, async (req, res) => {
+    try {
+      const user = await storage.getUser(req.userId);
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+      res.json(user);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch user profile" });
+    }
+  });
+
+  app.patch("/api/user/profile", requireAuth, requireActiveSubscription, async (req, res) => {
+    try {
+      const updates = req.body;
+      const updatedUser = await storage.updateUser(req.userId, updates);
+      if (!updatedUser) {
+        return res.status(404).json({ message: "User not found" });
+      }
+      res.json(updatedUser);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to update user profile" });
     }
   });
 

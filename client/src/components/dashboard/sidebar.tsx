@@ -1,4 +1,4 @@
-import { Phone, ChartPie, Users, Megaphone, PhoneCall, ChartBar, Settings, LogOut } from "lucide-react";
+import { Phone, ChartPie, Users, Megaphone, PhoneCall, ChartBar, Calendar, Settings, LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 interface SidebarProps {
@@ -12,6 +12,7 @@ export default function Sidebar({ activeTab, onTabChange }: SidebarProps) {
     { id: "leads", label: "Leads", icon: Users },
     { id: "campaigns", label: "Campaigns", icon: Megaphone },
     { id: "live", label: "Live Calls", icon: PhoneCall },
+    { id: "calendar", label: "Calendar Booking", icon: Calendar },
     { id: "reports", label: "Reports", icon: ChartBar },
   ];
 

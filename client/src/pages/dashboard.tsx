@@ -4,6 +4,7 @@ import Overview from "@/components/dashboard/overview";
 import Leads from "@/components/dashboard/leads";
 import Campaigns from "@/components/dashboard/campaigns";
 import LiveCalls from "@/components/dashboard/live-calls";
+import CalendarBooking from "@/components/dashboard/calendar-booking";
 import Reports from "@/components/dashboard/reports";
 
 export default function Dashboard() {
@@ -19,6 +20,8 @@ export default function Dashboard() {
         return <Campaigns />;
       case "live":
         return <LiveCalls />;
+      case "calendar":
+        return <CalendarBooking />;
       case "reports":
         return <Reports />;
       default:
