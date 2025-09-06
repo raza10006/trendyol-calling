@@ -1,0 +1,120 @@
+Start by setting up the environment and integrations first, then transform the existing codebase gradually to match the DialFlow.ai architecture. Follow this exact plan and stop after each step with a brief summary + diffs.
+
+Phase 0 — Decisions
+	•	Keep the current repo; convert into a monorepo: apps/web (Next.js + Tailwind + shadcn/ui) and apps/api (Node/Express).
+	•	Use Clerk for auth, Supabase Postgres for DB, Payoneer for $100/mo subscriptions, Twilio for outbound/SMS, ElevenLabs for real-time agent calls.
+	•	Global concurrency limit = 20.
+
+Phase 1 — Bootstrap & Secrets
+	1.	Create .env.example for both apps and wire Replit Secrets. Use these keys (ask me for values when needed):
+
+APP_BASE_URL=
+API_BASE_URL=
+MAX_CONCURRENCY=20
+
+CLERK_PUBLISHABLE_KEY=
+CLERK_SECRET_KEY=
+
+SUPABASE_URL=
+SUPABASE_SERVICE_ROLE=
+SUPABASE_ANON_KEY=
+
+PAYONEER_MERCHANT_ID=
+PAYONEER_API_KEY=
+PAYONEER_WEBHOOK_SECRET=
+
+TWILIO_ACCOUNT_SID=
+TWILIO_AUTH_TOKEN=
+TWILIO_MESSAGING_SERVICE_SID=
+TWILIO_DEFAULT_COUNTRY=US
+
+ELEVENLABS_API_KEY=
+ELEVENLABS_AGENT_ID=
+
+	2.	Add /api/healthz returning 200 "ok".
+
+Phase 2 — Database
+	1.	Add supabase/migrations/001_init.sql implementing these tables exactly: users_app, leads, campaigns, call_jobs, calls, suppression.
+	2.	Provide an npm script to run migrations.
+	3.	On first authenticated request, bootstrap a users_app row (id=email/UUID from Clerk).
+
+Phase 3 — Auth
+	•	Integrate Clerk in web + API.
+	•	API middleware: verify session, set req.userId + req.userEmail.
+
+Phase 4 — Payments (Payoneer)
+	•	POST /api/billing/create-checkout-session → create hosted checkout for $100/mo; return redirectUrl.
+	•	POST /api/webhooks/payoneer (verify signature):
+	•	subscription_activated → users_app.is_active_subscriber=true, plan='pro'
+	•	subscription_canceled|expired|failed → is_active_subscriber=false
+	•	Gate all app features on is_active_subscriber=true (except health, create-checkout, and webhooks).
+
+Phase 5 — Numbers (Twilio)
+	•	POST /api/numbers/allocate → buy/assign a number for the user (or from a pool); save users_app.twilio_phone.
+	•	Add basic geo permissions + error handling.
+
+Phase 6 — Leads
+	•	POST /api/leads/import → accept CSV rows (name, phone, notes, tags[]), normalize to E.164, scope by user_id.
+	•	GET /api/leads?search=&page=&limit= → paginated.
+	•	POST /api/leads/:id/suppress → set suppressed=true + add to suppression.
+
+Phase 7 — Campaigns
+	•	POST /api/campaigns (name, agent_preset_id, system_prompt, max_concurrency, window_start, window_end).
+	•	POST /api/campaigns/:id/start → status='running'
+	•	POST /api/campaigns/:id/pause → status='paused'
+	•	GET /api/campaigns/:id/stats → totals by outcomes/dispositions.
+
+Phase 8 — Orchestration (Dispatcher)
+	•	Internal singleton loop (2–3s) and a fallback POST /api/jobs/tick (protected) to run when dashboard is open.
+	•	Enforce global < MAX_CONCURRENCY and per-campaign < campaign.max_concurrency.
+	•	Pull pending / due scheduled call_jobs within calling window, skip suppressed.
+	•	For each job, start an ElevenLabs real-time call with:
+	•	to = lead.phone, from = users_app.twilio_phone, agent_id = ELEVENLABS_AGENT_ID || campaign.agent_preset_id,
+	•	metadata = { userId, campaignId, leadId, jobId }.
+	•	Set call_jobs.status='dialing'; create a calls row with provider_session_id (and twilio_call_sid when available).
+	•	On error: increment attempts, set failed + last_error, with backoff (max 3 attempts).
+
+Phase 9 — Webhooks
+	•	POST /api/webhooks/twilio-status → update calls.outcome, timestamps, recording if provided.
+	•	POST /api/webhooks/agent-events (ElevenLabs):
+	•	Persist transcripts/summaries to calls.transcript_text.
+	•	Handle tool calls → route to Actions (below).
+	•	Always close with a disposition.
+
+Phase 10 — Actions (Agent Tools)
+	•	POST /api/actions/send-sms {leadId|phone, body} → send via Twilio from user’s number.
+	•	POST /api/actions/mark-disposition {jobId, disposition, notes} → update calls + call_jobs.
+	•	POST /api/actions/schedule-callback {leadId|jobId, isoDatetime} → create call_jobs row status='scheduled'.
+	•	GET /api/users/booking-link → returns users_app.booking_link; POST /api/users/booking-link to save.
+
+Phase 11 — Web (Next.js, light palette)
+
+Implement/gate these routes with Clerk:
+	•	Marketing: / (hero, value props, CTA), /pricing ($100/mo).
+	•	App: /app shell with left nav: Overview, Leads, Campaigns, Results, Calendar, Settings.
+	•	Overview: KPI cards (Leads / Active Campaigns / Conversions / Active Calls), “Start Campaign” card, “Upload CSV” card, Results chart, Calendar embed card.
+	•	Leads: CSV upload (PapaParse) → /api/leads/import; table with search, tags, row actions (Call, SMS, Suppress).
+	•	Campaigns: Create/list/start/pause; detail tabs (Settings | Queue | Live | History).
+	•	Results: charts (bar, donut, line) + call logs table.
+	•	Calendar: input for booking link + iframe preview (Calendly/Google).
+	•	Settings: subscription status, Allocate Twilio Number button, timezone, profile.
+
+Use the light theme tokens: brand #2563EB, hover #1D4ED8, bg #FFFFFF/#F9FAFB/#F1F5F9, text #111827/#374151, muted #6B7280, success #10B981, warning #F59E0B, danger #EF4444. Buttons/cards/inputs per the provided component specs.
+
+Phase 12 — Compliance & Guardrails
+	•	Gate all protected routes with is_active_subscriber.
+	•	Validate Payoneer and Twilio webhook signatures; support ElevenLabs signature if available.
+	•	Normalize numbers to E.164; basic format checks.
+	•	Opt-out handling: on “stop/remove”, add to suppression, mark lead suppressed=true.
+	•	Respect calling windows and user timezone.
+
+Acceptance Checklist (mark each ✅)
+	•	Payoneer subscribe → webhook flips user active → access granted.
+	•	Allocate Twilio number.
+	•	Upload CSV; leads saved & searchable.
+	•	Create campaign; Start dispatch; active calls limited to 20 globally and to campaign cap.
+	•	ElevenLabs agent talks; “interested” → SMS booking link sent; “callback” → scheduled; “not interested” → suppressed.
+	•	Results update live; transcripts viewable; calendar embed shows booking link.
+	•	/api/healthz returns 200.
+
+When you need secrets (Clerk, Supabase, Payoneer, Twilio, ElevenLabs), pause and ask me to provide them.
