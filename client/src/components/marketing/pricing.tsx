@@ -1,8 +1,15 @@
 import { PolishedButton } from "@/components/ui/polished-button";
 import { PolishedCard, PolishedCardHeader, PolishedCardContent, PolishedCardTitle } from "@/components/ui/polished-card";
 import { Check } from "lucide-react";
+import { useLocation } from "wouter";
 
 export default function Pricing() {
+  const [, setLocation] = useLocation();
+
+  const handleGetStarted = () => {
+    setLocation("/dashboard");
+  };
+
   const features = [
     "Unlimited AI voice calling",
     "Up to 20 concurrent calls",
@@ -38,7 +45,13 @@ export default function Pricing() {
             </PolishedCardHeader>
             
             <PolishedCardContent>
-              <PolishedButton variant="primary" className="w-full mb-6" size="lg" data-testid="button-get-started">
+              <PolishedButton 
+                variant="primary" 
+                className="w-full mb-6" 
+                size="lg"
+                onClick={handleGetStarted}
+                data-testid="button-get-started"
+              >
                 Get started
               </PolishedButton>
               

@@ -1,7 +1,14 @@
 import { PolishedButton } from "@/components/ui/polished-button";
 import { Phone } from "lucide-react";
+import { useLocation } from "wouter";
 
 export default function Navbar() {
+  const [, setLocation] = useLocation();
+
+  const handleStartTrial = () => {
+    setLocation("/dashboard");
+  };
+
   return (
     <nav className="sticky top-0 z-40 border-b border-border bg-bg/80 backdrop-blur supports-[backdrop-filter]:bg-bg/60">
       <div className="mx-auto max-w-7xl px-6">
@@ -29,7 +36,11 @@ export default function Navbar() {
 
           {/* CTA */}
           <div className="flex items-center space-x-3">
-            <PolishedButton variant="primary" data-testid="button-start-trial">
+            <PolishedButton 
+              variant="primary" 
+              onClick={handleStartTrial}
+              data-testid="button-start-trial"
+            >
               Start free trial
             </PolishedButton>
           </div>

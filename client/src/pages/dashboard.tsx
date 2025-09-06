@@ -1,7 +1,7 @@
 import { useState } from "react";
 import PolishedTopbar from "@/components/dashboard/polished-topbar";
 import PolishedSidebar from "@/components/dashboard/polished-sidebar";
-import PolishedOverview from "@/components/dashboard/polished-overview";
+import Overview from "@/components/dashboard/overview";
 import Leads from "@/components/dashboard/leads";
 import Campaigns from "@/components/dashboard/campaigns";
 import LiveCalls from "@/components/dashboard/live-calls";
@@ -14,7 +14,7 @@ export default function Dashboard() {
   const renderActiveTab = () => {
     switch (activeTab) {
       case "overview":
-        return <PolishedOverview />;
+        return <Overview />;
       case "leads":
         return <Leads />;
       case "campaigns":
@@ -26,7 +26,7 @@ export default function Dashboard() {
       case "reports":
         return <Reports />;
       default:
-        return <PolishedOverview />;
+        return <Overview />;
     }
   };
 

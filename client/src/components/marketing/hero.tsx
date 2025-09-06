@@ -1,8 +1,15 @@
 import { PolishedButton } from "@/components/ui/polished-button";
 import { PolishedCard, PolishedCardHeader, PolishedCardContent, PolishedCardTitle } from "@/components/ui/polished-card";
 import { Phone, Zap, Target } from "lucide-react";
+import { useLocation } from "wouter";
 
 export default function Hero() {
+  const [, setLocation] = useLocation();
+
+  const handleStartTrial = () => {
+    setLocation("/dashboard");
+  };
+
   const valueProps = [
     {
       icon: Phone,
@@ -35,7 +42,12 @@ export default function Hero() {
         </p>
         
         <div className="mt-8 flex items-center justify-center gap-3">
-          <PolishedButton variant="primary" size="lg" data-testid="button-start-trial-hero">
+          <PolishedButton 
+            variant="primary" 
+            size="lg"
+            onClick={handleStartTrial}
+            data-testid="button-start-trial-hero"
+          >
             Start free trial
           </PolishedButton>
           <PolishedButton variant="secondary" size="lg" data-testid="button-demo">
