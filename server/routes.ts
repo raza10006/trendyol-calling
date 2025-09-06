@@ -18,6 +18,14 @@ declare global {
 // Middleware to verify authentication
 const requireAuth = (req: any, res: any, next: any) => {
   const userId = req.headers['x-user-id'];
+  const adminSecret = req.headers['x-admin-secret'];
+  
+  // For demo purposes, bypass auth with admin secret
+  if (adminSecret === 'dev-secret') {
+    req.userId = 'user_123'; // Use our default user ID
+    return next();
+  }
+  
   if (!userId) {
     return res.status(401).json({ message: "Authentication required" });
   }
@@ -53,6 +61,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       if (!user) {
         user = await storage.createUser({
+          id: crypto.randomUUID(),
           email,
           plan: "free",
           isActiveSubscriber: false
