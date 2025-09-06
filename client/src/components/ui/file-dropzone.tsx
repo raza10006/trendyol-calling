@@ -38,12 +38,12 @@ export function FileDropzone({
 
   return (
     <Card 
-      className={`border-2 border-dashed border-border hover:border-primary/50 transition-colors ${className}`}
+      className={`border-2 border-dashed border-border hover:border-primary/50 transition-colors ${className} relative`}
       onDrop={handleDrop}
       onDragOver={(e) => e.preventDefault()}
       data-testid="file-dropzone"
     >
-      <div className="p-8 text-center">
+      <div className="p-8 text-center relative">
         <Upload className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
         <div className="space-y-2">
           <p className="text-sm font-medium text-foreground">
@@ -58,7 +58,7 @@ export function FileDropzone({
           accept={acceptedFileTypes}
           multiple={maxFiles > 1}
           onChange={handleFileInput}
-          className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+          className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
           data-testid="file-input"
         />
       </div>

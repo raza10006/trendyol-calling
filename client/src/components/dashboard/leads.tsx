@@ -123,9 +123,9 @@ export default function Leads() {
               suppressed: false
             };
 
-            // Basic validation
-            if (!lead.phone || lead.phone.length < 10) {
-              throw new Error(`Invalid phone number: ${lead.phone}`);
+            // Accept any phone format - no strict validation
+            if (!lead.phone) {
+              lead.phone = 'No phone provided';
             }
 
             return lead;
@@ -245,7 +245,7 @@ export default function Leads() {
             <CardContent>
               <div className="space-y-4">
                 <p className="text-sm text-muted-foreground">
-                  Upload a CSV file with columns: name, phone, notes, tags
+                  Upload any CSV file - we'll automatically map the columns
                 </p>
                 <FileDropzone
                   onFilesSelected={handleFileUpload}
@@ -253,20 +253,21 @@ export default function Leads() {
                   maxFiles={1}
                   className="mb-4"
                 />
-                <div className="flex justify-end space-x-2">
-                  <Button 
-                    variant="outline" 
-                    onClick={() => setShowUpload(false)}
-                    data-testid="button-cancel-upload"
-                  >
-                    Cancel
+              </div>
+              <div className="flex justify-end space-x-2 pt-4 border-t">
+                <Button 
+                  variant="outline" 
+                  onClick={() => setShowUpload(false)}
+                  disabled={importLeadsMutation.isPending}
+                  data-testid="button-cancel-upload"
+                >
+                  Cancel
+                </Button>
+                {importLeadsMutation.isPending && (
+                  <Button disabled>
+                    Importing...
                   </Button>
-                  {importLeadsMutation.isPending && (
-                    <Button disabled>
-                      Importing...
-                    </Button>
-                  )}
-                </div>
+                )}
               </div>
             </CardContent>
           </Card>
