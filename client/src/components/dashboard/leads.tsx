@@ -7,8 +7,11 @@ import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Upload, Download, Edit } from "lucide-react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { FileDropzone } from "@/components/ui/file-dropzone";
+import { useToast } from "@/hooks/use-toast";
+import { apiRequest } from "@/lib/queryClient";
+import Papa from "papaparse";
 import type { Lead } from "@shared/schema";
 
 export default function Leads() {
@@ -17,9 +20,35 @@ export default function Leads() {
   const [statusFilter, setStatusFilter] = useState("all");
   const [page, setPage] = useState(1);
   const [showUpload, setShowUpload] = useState(false);
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
 
   const { data: leads = [], isLoading } = useQuery({
     queryKey: ["/api/leads", { page, limit: 50 }],
+  });
+
+  const importLeadsMutation = useMutation({
+    mutationFn: async (leadsData: any[]) => {
+      const response = await apiRequest("POST", "/api/leads/import", {
+        leads: leadsData
+      });
+      return response.json();
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/leads"] });
+      toast({
+        title: "Success",
+        description: `Imported ${data.imported} leads successfully`,
+      });
+      setShowUpload(false);
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to import leads. Please check your CSV format.",
+        variant: "destructive",
+      });
+    },
   });
 
   const filteredLeads = (leads as Lead[]).filter((lead) => {
@@ -51,9 +80,121 @@ export default function Leads() {
   };
 
   const handleFileUpload = (files: File[]) => {
-    // TODO: Implement CSV parsing and lead import
-    console.log("Files uploaded:", files);
-    setShowUpload(false);
+    if (!files.length) return;
+    
+    const file = files[0];
+    if (!file.name.toLowerCase().endsWith('.csv')) {
+      toast({
+        title: "Error",
+        description: "Please upload a CSV file",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    Papa.parse(file, {
+      header: true,
+      skipEmptyLines: true,
+      transformHeader: (header: string) => {
+        // Normalize headers to match our schema
+        const headerMap: { [key: string]: string } = {
+          'name': 'name',
+          'full name': 'name',
+          'first name': 'name', 
+          'phone': 'phone',
+          'phone number': 'phone',
+          'mobile': 'phone',
+          'notes': 'notes',
+          'note': 'notes',
+          'tags': 'tags',
+          'tag': 'tags'
+        };
+        return headerMap[header.toLowerCase()] || header.toLowerCase();
+      },
+      complete: (results: any) => {
+        try {
+          const leadsData = results.data.map((row: any) => {
+            // Clean and validate the data
+            const lead = {
+              name: row.name || 'Unknown',
+              phone: row.phone?.replace(/[^\d+]/g, '') || '', // Clean phone number
+              notes: row.notes || '',
+              tags: row.tags ? [row.tags] : [],
+              suppressed: false
+            };
+
+            // Basic validation
+            if (!lead.phone || lead.phone.length < 10) {
+              throw new Error(`Invalid phone number: ${lead.phone}`);
+            }
+
+            return lead;
+          });
+
+          if (leadsData.length === 0) {
+            toast({
+              title: "Error", 
+              description: "No valid leads found in CSV",
+              variant: "destructive",
+            });
+            return;
+          }
+
+          importLeadsMutation.mutate(leadsData);
+        } catch (error) {
+          toast({
+            title: "Error",
+            description: `CSV parsing error: ${error instanceof Error ? error.message : 'Invalid format'}`,
+            variant: "destructive",
+          });
+        }
+      },
+      error: (error: any) => {
+        toast({
+          title: "Error",
+          description: `Failed to parse CSV: ${error.message}`,
+          variant: "destructive",
+        });
+      }
+    });
+  };
+
+  const handleExportCSV = () => {
+    if (!(leads as Lead[]).length) {
+      toast({
+        title: "No data",
+        description: "No leads to export",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    const csvData = (leads as Lead[]).map(lead => ({
+      name: lead.name,
+      phone: lead.phone,
+      notes: lead.notes || '',
+      tags: Array.isArray(lead.tags) ? lead.tags.join(', ') : '',
+      suppressed: lead.suppressed ? 'Yes' : 'No',
+      created: lead.createdAt ? new Date(lead.createdAt).toLocaleDateString() : ''
+    }));
+
+    const csv = Papa.unparse(csvData);
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement('a');
+    if (link.download !== undefined) {
+      const url = URL.createObjectURL(blob);
+      link.setAttribute('href', url);
+      link.setAttribute('download', `leads-${new Date().toISOString().split('T')[0]}.csv`);
+      link.style.visibility = 'hidden';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    }
+
+    toast({
+      title: "Success",
+      description: `Exported ${(leads as Lead[]).length} leads to CSV`,
+    });
   };
 
   if (isLoading) {
@@ -78,6 +219,7 @@ export default function Leads() {
         <div className="flex items-center space-x-3">
           <Button 
             variant="secondary"
+            onClick={handleExportCSV}
             data-testid="button-export-csv"
           >
             <Download className="w-4 h-4 mr-2" />
@@ -101,20 +243,30 @@ export default function Leads() {
               <CardTitle>Import Leads</CardTitle>
             </CardHeader>
             <CardContent>
-              <FileDropzone
-                onFilesSelected={handleFileUpload}
-                acceptedFileTypes=".csv"
-                maxFiles={1}
-                className="mb-4"
-              />
-              <div className="flex justify-end space-x-2">
-                <Button 
-                  variant="outline" 
-                  onClick={() => setShowUpload(false)}
-                  data-testid="button-cancel-upload"
-                >
-                  Cancel
-                </Button>
+              <div className="space-y-4">
+                <p className="text-sm text-muted-foreground">
+                  Upload a CSV file with columns: name, phone, notes, tags
+                </p>
+                <FileDropzone
+                  onFilesSelected={handleFileUpload}
+                  acceptedFileTypes=".csv"
+                  maxFiles={1}
+                  className="mb-4"
+                />
+                <div className="flex justify-end space-x-2">
+                  <Button 
+                    variant="outline" 
+                    onClick={() => setShowUpload(false)}
+                    data-testid="button-cancel-upload"
+                  >
+                    Cancel
+                  </Button>
+                  {importLeadsMutation.isPending && (
+                    <Button disabled>
+                      Importing...
+                    </Button>
+                  )}
+                </div>
               </div>
             </CardContent>
           </Card>
