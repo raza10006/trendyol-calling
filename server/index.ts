@@ -25,8 +25,8 @@ async function processJobs() {
   }
 }
 
-// Process jobs every 5 seconds
-const jobInterval = setInterval(processJobs, 5000);
+// Process jobs every 5 seconds (disabled for now to stop spam)
+// const jobInterval = setInterval(processJobs, 5000);
 
 const app = express();
 app.use(express.json());

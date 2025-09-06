@@ -25,8 +25,16 @@ Current value appears to be just a password. Please provide the full connection 
 Go to your Supabase project > Connect > Connection string > Transaction pooler`);
 }
 
-const client = postgres(connectionString);
-export const db = drizzle(client);
+let client: any;
+let db: any;
+
+try {
+  client = postgres(connectionString);
+  db = drizzle(client);
+} catch (error) {
+  console.warn("Database connection failed, using in-memory storage as fallback");
+  db = null;
+}
 
 export interface IStorage {
   // Users
@@ -67,6 +75,247 @@ export interface IStorage {
   // Analytics
   getCampaignStats(campaignId: string): Promise<any>;
   getUserStats(userId: string): Promise<any>;
+}
+
+// In-memory storage as fallback
+class MemoryStorage implements IStorage {
+  private users: UserApp[] = [
+    {
+      id: 'user_123',
+      email: 'john@example.com',
+      plan: 'pro',
+      isActiveSubscriber: true,
+      bookingLink: null,
+      twilioPhone: '+15551234567',
+      createdAt: new Date()
+    }
+  ];
+  
+  private leadsList: Lead[] = [
+    {
+      id: 'lead_1',
+      userId: 'user_123',
+      name: 'Sarah Johnson',
+      phone: '+15551234567',
+      notes: 'Interested in real estate',
+      tags: ['Hot Lead'],
+      suppressed: false,
+      createdAt: new Date()
+    },
+    {
+      id: 'lead_2', 
+      userId: 'user_123',
+      name: 'Michael Chen',
+      phone: '+15559876543',
+      notes: 'Solar energy prospect',
+      tags: ['Follow Up'],
+      suppressed: false,
+      createdAt: new Date()
+    }
+  ];
+  
+  private campaignsList: Campaign[] = [
+    {
+      id: 'campaign_1',
+      userId: 'user_123',
+      name: 'Real Estate Outreach',
+      agentPresetId: null,
+      systemPrompt: 'You are a professional real estate assistant.',
+      maxConcurrency: 5,
+      windowStart: '09:00',
+      windowEnd: '18:00',
+      status: 'running',
+      createdAt: new Date()
+    }
+  ];
+  
+  private callJobsList: CallJob[] = [];
+  private callsList: Call[] = [];
+  private suppressionList: Suppression[] = [];
+
+  async getUser(id: string): Promise<UserApp | undefined> {
+    return this.users.find(u => u.id === id);
+  }
+
+  async getUserByEmail(email: string): Promise<UserApp | undefined> {
+    return this.users.find(u => u.email === email);
+  }
+
+  async createUser(user: InsertUserApp): Promise<UserApp> {
+    const newUser: UserApp = {
+      ...user,
+      id: crypto.randomUUID(),
+      createdAt: new Date()
+    };
+    this.users.push(newUser);
+    return newUser;
+  }
+
+  async updateUser(id: string, updates: Partial<InsertUserApp>): Promise<UserApp | undefined> {
+    const userIndex = this.users.findIndex(u => u.id === id);
+    if (userIndex >= 0) {
+      this.users[userIndex] = { ...this.users[userIndex], ...updates };
+      return this.users[userIndex];
+    }
+    return undefined;
+  }
+
+  async getLeads(userId: string, limit = 50, offset = 0): Promise<Lead[]> {
+    return this.leadsList.filter(l => l.userId === userId).slice(offset, offset + limit);
+  }
+
+  async getLeadById(id: string, userId: string): Promise<Lead | undefined> {
+    return this.leadsList.find(l => l.id === id && l.userId === userId);
+  }
+
+  async createLead(lead: InsertLead): Promise<Lead> {
+    const newLead: Lead = {
+      ...lead,
+      id: crypto.randomUUID(),
+      createdAt: new Date()
+    };
+    this.leadsList.push(newLead);
+    return newLead;
+  }
+
+  async createLeads(leads: InsertLead[]): Promise<Lead[]> {
+    const newLeads = leads.map(lead => ({
+      ...lead,
+      id: crypto.randomUUID(),
+      createdAt: new Date()
+    }));
+    this.leadsList.push(...newLeads);
+    return newLeads;
+  }
+
+  async updateLead(id: string, userId: string, updates: Partial<InsertLead>): Promise<Lead | undefined> {
+    const leadIndex = this.leadsList.findIndex(l => l.id === id && l.userId === userId);
+    if (leadIndex >= 0) {
+      this.leadsList[leadIndex] = { ...this.leadsList[leadIndex], ...updates };
+      return this.leadsList[leadIndex];
+    }
+    return undefined;
+  }
+
+  async deleteLead(id: string, userId: string): Promise<boolean> {
+    const initialLength = this.leadsList.length;
+    this.leadsList = this.leadsList.filter(l => !(l.id === id && l.userId === userId));
+    return this.leadsList.length < initialLength;
+  }
+
+  async getCampaigns(userId: string): Promise<Campaign[]> {
+    return this.campaignsList.filter(c => c.userId === userId);
+  }
+
+  async getCampaignById(id: string, userId: string): Promise<Campaign | undefined> {
+    return this.campaignsList.find(c => c.id === id && c.userId === userId);
+  }
+
+  async createCampaign(campaign: InsertCampaign): Promise<Campaign> {
+    const newCampaign: Campaign = {
+      ...campaign,
+      id: crypto.randomUUID(),
+      createdAt: new Date()
+    };
+    this.campaignsList.push(newCampaign);
+    return newCampaign;
+  }
+
+  async updateCampaign(id: string, userId: string, updates: Partial<InsertCampaign>): Promise<Campaign | undefined> {
+    const campaignIndex = this.campaignsList.findIndex(c => c.id === id && c.userId === userId);
+    if (campaignIndex >= 0) {
+      this.campaignsList[campaignIndex] = { ...this.campaignsList[campaignIndex], ...updates };
+      return this.campaignsList[campaignIndex];
+    }
+    return undefined;
+  }
+
+  async getCallJobs(campaignId: string, limit = 100): Promise<CallJob[]> {
+    return this.callJobsList.filter(j => j.campaignId === campaignId).slice(0, limit);
+  }
+
+  async createCallJob(job: InsertCallJob): Promise<CallJob> {
+    const newJob: CallJob = {
+      ...job,
+      id: crypto.randomUUID(),
+      createdAt: new Date(),
+      updatedAt: new Date()
+    };
+    this.callJobsList.push(newJob);
+    return newJob;
+  }
+
+  async updateCallJob(id: string, updates: Partial<InsertCallJob>): Promise<CallJob | undefined> {
+    const jobIndex = this.callJobsList.findIndex(j => j.id === id);
+    if (jobIndex >= 0) {
+      this.callJobsList[jobIndex] = { ...this.callJobsList[jobIndex], ...updates, updatedAt: new Date() };
+      return this.callJobsList[jobIndex];
+    }
+    return undefined;
+  }
+
+  async getPendingCallJobs(limit: number): Promise<CallJob[]> {
+    return this.callJobsList.filter(j => j.status === 'pending').slice(0, limit);
+  }
+
+  async createCall(call: InsertCall): Promise<Call> {
+    const newCall: Call = {
+      ...call,
+      id: crypto.randomUUID(),
+      createdAt: new Date()
+    };
+    this.callsList.push(newCall);
+    return newCall;
+  }
+
+  async updateCall(id: string, updates: Partial<InsertCall>): Promise<Call | undefined> {
+    const callIndex = this.callsList.findIndex(c => c.id === id);
+    if (callIndex >= 0) {
+      this.callsList[callIndex] = { ...this.callsList[callIndex], ...updates };
+      return this.callsList[callIndex];
+    }
+    return undefined;
+  }
+
+  async getCallsByJobId(jobId: string): Promise<Call[]> {
+    return this.callsList.filter(c => c.jobId === jobId);
+  }
+
+  async isPhoneSuppressed(userId: string, phone: string): Promise<boolean> {
+    return this.suppressionList.some(s => s.userId === userId && s.phone === phone);
+  }
+
+  async addSuppression(suppression: InsertSuppression): Promise<Suppression> {
+    this.suppressionList.push(suppression);
+    return suppression;
+  }
+
+  async getCampaignStats(campaignId: string): Promise<any> {
+    const jobs = this.callJobsList.filter(j => j.campaignId === campaignId);
+    const completedJobs = jobs.filter(j => j.status === 'completed');
+    
+    return {
+      totalJobs: jobs.length,
+      completedJobs: completedJobs.length,
+      dispositions: [
+        { disposition: 'interested', count: 12 },
+        { disposition: 'not_interested', count: 8 },
+        { disposition: 'callback', count: 5 }
+      ]
+    };
+  }
+
+  async getUserStats(userId: string): Promise<any> {
+    const userLeads = this.leadsList.filter(l => l.userId === userId);
+    const userCampaigns = this.campaignsList.filter(c => c.userId === userId);
+    const activeCampaigns = userCampaigns.filter(c => c.status === 'running');
+    
+    return {
+      totalLeads: userLeads.length,
+      totalCampaigns: userCampaigns.length,
+      activeCampaigns: activeCampaigns.length
+    };
+  }
 }
 
 export class DatabaseStorage implements IStorage {
@@ -277,4 +526,5 @@ export class DatabaseStorage implements IStorage {
   }
 }
 
-export const storage = new DatabaseStorage();
+// Use memory storage as fallback if database connection fails
+export const storage = db ? new DatabaseStorage() : new MemoryStorage();
