@@ -1,0 +1,261 @@
+Here’s a single, copy-paste **Replit Build/Refactor Prompt** to make the **website + dashboard** prettier, cleaner, and fully aligned to the **light palette** we picked.
+
+---
+
+# Replit Build Prompt — “Polished UI/UX (Light Theme)”
+
+**Goal:** Upgrade the marketing site and app dashboard to a modern, professional light UI using Tailwind tokens, consistent spacing/typography, tasteful motion, and accessible states.
+
+## Tech
+
+* Next.js (app router) + TailwindCSS
+* Lucide icons
+* shadcn/ui components
+* Recharts for simple charts
+
+## Design Tokens (Tailwind theme)
+
+Update `tailwind.config.ts` with these tokens and use them everywhere.
+
+```ts
+// tailwind.config.ts
+import type { Config } from "tailwindcss";
+const config: Config = {
+  darkMode: ["class"],
+  theme: {
+    extend: {
+      colors: {
+        bg: {
+          DEFAULT: "#FFFFFF",
+          muted: "#F9FAFB",
+          subtle: "#F1F5F9",
+        },
+        text: {
+          primary: "#111827",
+          secondary: "#374151",
+          muted: "#6B7280",
+        },
+        brand: {
+          DEFAULT: "#2563EB", // primary
+          hover: "#1D4ED8",
+          soft: "#EFF6FF",
+        },
+        success: { DEFAULT: "#10B981", soft: "#ECFDF5" },
+        warning: { DEFAULT: "#F59E0B", soft: "#FFFBEB" },
+        danger:  { DEFAULT: "#EF4444", soft: "#FEF2F2" },
+        border:  "#E5E7EB",
+        card:    "#FFFFFF",
+      },
+      boxShadow: {
+        card: "0 4px 20px rgba(17, 24, 39, 0.06)",
+        ring: "0 0 0 3px rgba(37, 99, 235, 0.25)"
+      },
+      borderRadius: {
+        xl2: "1.25rem"
+      }
+    }
+  },
+  plugins: []
+};
+export default config;
+```
+
+## Global styles (polish)
+
+* `app/globals.css`:
+
+  * Base font: `inter, system-ui, -apple-system, Segoe UI, Roboto`
+  * Body: `bg-bg text-text-primary antialiased`
+  * Links: brand color + underline on hover
+  * Focus ring: `focus:outline-none focus:shadow-ring`
+* Add smooth transitions:
+
+  * `* { @apply transition-colors duration-200; }`
+
+## Component Style Guide
+
+Use these classes to keep everything consistent.
+
+**Primary Button**
+
+```jsx
+<button className="inline-flex items-center gap-2 rounded-lg bg-brand px-4 py-2 text-white hover:bg-brand-hover focus:shadow-ring disabled:opacity-50">
+  Action
+</button>
+```
+
+**Secondary Button**
+
+```jsx
+<button className="inline-flex items-center gap-2 rounded-lg bg-brand-soft text-brand px-4 py-2 hover:bg-blue-50 focus:shadow-ring">
+  Secondary
+</button>
+```
+
+**Card**
+
+```jsx
+<div className="rounded-xl2 border border-border bg-card shadow-card">
+  <div className="px-5 py-4">{/* header/title */}</div>
+  <div className="px-5 pb-5 pt-0">{/* content */}</div>
+</div>
+```
+
+**Input**
+
+```jsx
+<input
+  className="w-full rounded-lg border border-border bg-bg-subtle px-3 py-2 text-text-primary placeholder:text-text-muted focus:border-brand focus:ring-0 focus:shadow-ring"
+/>
+```
+
+**Badge (status)**
+
+```jsx
+<span className="inline-flex items-center rounded-full bg-success-soft px-2.5 py-0.5 text-sm font-medium text-success">Converted</span>
+```
+
+## Marketing Website (pages)
+
+Implement/refresh:
+
+1. **Navbar**
+
+* Left: logo; Right: “Pricing”, “Docs”, “Sign in”, CTA “Start free trial”
+* Classes: `sticky top-0 z-40 border-b border-border bg-bg/80 backdrop-blur supports-[backdrop-filter]:bg-bg/60`
+
+2. **Hero**
+
+```jsx
+<section className="relative overflow-hidden">
+  <div className="mx-auto max-w-6xl px-6 py-20 text-center">
+    <h1 className="text-4xl md:text-6xl font-semibold tracking-tight">Book more meetings with an AI caller.</h1>
+    <p className="mt-4 text-lg text-text-secondary">Upload leads, run campaigns, auto-SMS Calendly links. Unlimited at $100/mo.</p>
+    <div className="mt-8 flex items-center justify-center gap-3">
+      <a className="rounded-lg bg-brand px-5 py-3 text-white hover:bg-brand-hover focus:shadow-ring">Start free trial</a>
+      <a className="rounded-lg bg-brand-soft px-5 py-3 text-brand hover:bg-blue-50">See live demo</a>
+    </div>
+    <div className="mt-14 grid grid-cols-1 gap-6 md:grid-cols-3">
+      {/* 3 value cards using Card component */}
+    </div>
+  </div>
+  {/* soft gradient blob */}
+  <div className="pointer-events-none absolute inset-x-0 -top-40 -z-10 h-80 bg-gradient-to-b from-brand/10 to-transparent blur-3xl" />
+</section>
+```
+
+3. **Pricing (single plan)**
+
+* Card with big price, bullet points, CTA
+* Guarantee text in muted gray, subtle divider lines
+
+4. **Footer**
+
+* Columns for Product/Company/Legal; bottom bar with muted text
+
+## App Dashboard (after login)
+
+Layout:
+
+* **Top bar** with app name, search, user menu
+* **Left nav** vertical: Overview, Leads, Campaigns, Results, Calendar, Settings
+* Content uses a **12-column grid** and our Card component
+* Whitespace! `max-w-7xl mx-auto px-6 py-8`
+
+**Overview**
+
+```jsx
+<div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+  {/* KPIs */}
+  <div className="lg:col-span-3">{/* Card: Leads count */}</div>
+  <div className="lg:col-span-3">{/* Card: Campaigns */}</div>
+  <div className="lg:col-span-3">{/* Card: Conversions */}</div>
+  <div className="lg:col-span-3">{/* Card: Active Calls */}</div>
+
+  {/* Start Campaign + Upload */}
+  <div className="lg:col-span-6">
+    <div className="rounded-xl2 border border-border bg-card shadow-card p-5">
+      <div className="flex items-center justify-between">
+        <h3 className="text-lg font-semibold">Call Campaign</h3>
+        <button className="bg-brand text-white hover:bg-brand-hover rounded-lg px-4 py-2">Start</button>
+      </div>
+      <p className="mt-2 text-text-muted">Choose a campaign and launch up to 20 concurrent calls.</p>
+    </div>
+  </div>
+  <div className="lg:col-span-6">
+    <div className="rounded-xl2 border border-border bg-card shadow-card p-5">
+      <h3 className="text-lg font-semibold">Upload Lead List</h3>
+      <div className="mt-3 rounded-lg border-2 border-dashed border-border bg-bg-muted p-8 text-center text-text-muted">
+        Drag and drop CSV or <span className="text-brand">browse</span>
+      </div>
+    </div>
+  </div>
+
+  {/* Results + Calendar */}
+  <div className="lg:col-span-7">
+    <div className="rounded-xl2 border border-border bg-card shadow-card p-5">
+      <h3 className="text-lg font-semibold">Campaign Results</h3>
+      <div className="mt-4 h-64">{/* Recharts area/column chart with brand/success/purple */}</div>
+    </div>
+  </div>
+  <div className="lg:col-span-5">
+    <div className="rounded-xl2 border border-border bg-card shadow-card p-5">
+      <h3 className="text-lg font-semibold">Calendar</h3>
+      <iframe className="mt-3 h-64 w-full rounded-lg border border-border" src="..."></iframe>
+    </div>
+  </div>
+</div>
+```
+
+**Leads**
+
+* Top bar: Search + “Upload CSV” + Filter + Tags
+* Table: zebra rows (`odd:bg-bg`, `even:bg-bg-muted`), sticky header, row hover `hover:bg-brand-soft`
+* Row actions: “Call now”, “SMS”, “Suppress” (use icon buttons with tooltips)
+
+**Campaigns**
+
+* Grid of campaign cards (name, status badge, concurrency, last run)
+* Inside a campaign: tabs → Settings | Queue | Live Calls | History
+* “Start/Pause” floats on the right
+
+**Results**
+
+* KPIs: Answer rate, Conversion, Avg call length
+* Charts:
+
+  * Column: Completed vs Failed
+  * Donut: Dispositions (Interested / Callback / Not interested / Voicemail)
+  * Line: Calls per hour/day
+* Table: call logs with quick filters (status, disposition)
+
+**Calendar**
+
+* “Booking link” input at top, save button
+* Embedded Calendly/Google Calendar in a clean card
+
+## Motion & Micro-interactions
+
+* Buttons: `hover:translate-y-[-1px] active:translate-y-[0]`
+* Cards: `hover:shadow-lg` subtle
+* Skeletons for loading states (`animate-pulse bg-bg-subtle`)
+* Empty states: illustration + “Upload CSV” or “Create first campaign” CTA
+
+## Accessibility
+
+* Color contrast AA+ for text vs backgrounds
+* Focus visible on all actionable elements (`focus:shadow-ring`)
+* ARIA labels for icon-only buttons
+* Toasts for success/error (top-right, auto-dismiss)
+
+## Acceptance Criteria
+
+* Consistent tokens used (no hardcoded random hexes)
+* Pages: Marketing (home, pricing), Auth flow, Dashboard tabs
+* All primary actions use **brand** color; destructive uses **danger**
+* Data tables readable in bright light; charts use brand/success/purple series
+* Light theme by default; dark mode can be a later enhancement
+
+---
+
+**Deliverables:** update Tailwind theme, global styles, shared components (Button/Card/Input), and refactor the website + dashboard pages to match this spec, using the palettes and examples above.

@@ -5,22 +5,39 @@ export default {
   content: ["./client/index.html", "./client/src/**/*.{js,jsx,ts,tsx}"],
   theme: {
     extend: {
-      borderRadius: {
-        lg: "var(--radius)",
-        md: "calc(var(--radius) - 2px)",
-        sm: "calc(var(--radius) - 4px)",
-      },
       colors: {
+        bg: {
+          DEFAULT: "#FFFFFF",
+          muted: "#F9FAFB",
+          subtle: "#F1F5F9",
+        },
+        text: {
+          primary: "#111827",
+          secondary: "#374151",
+          muted: "#6B7280",
+        },
+        brand: {
+          DEFAULT: "#2563EB",
+          hover: "#1D4ED8",
+          soft: "#EFF6FF",
+        },
+        success: { 
+          DEFAULT: "#10B981", 
+          soft: "#ECFDF5" 
+        },
+        warning: { 
+          DEFAULT: "#F59E0B", 
+          soft: "#FFFBEB" 
+        },
+        danger: { 
+          DEFAULT: "#EF4444", 
+          soft: "#FEF2F2" 
+        },
+        border: "#E5E7EB",
+        card: "#FFFFFF",
+        // Keep original colors for backward compatibility
         background: "var(--background)",
         foreground: "var(--foreground)",
-        card: {
-          DEFAULT: "var(--card)",
-          foreground: "var(--card-foreground)",
-        },
-        popover: {
-          DEFAULT: "var(--popover)",
-          foreground: "var(--popover-foreground)",
-        },
         primary: {
           DEFAULT: "var(--primary)",
           foreground: "var(--primary-foreground)",
@@ -41,7 +58,10 @@ export default {
           DEFAULT: "var(--destructive)",
           foreground: "var(--destructive-foreground)",
         },
-        border: "var(--border)",
+        popover: {
+          DEFAULT: "var(--popover)",
+          foreground: "var(--popover-foreground)",
+        },
         input: "var(--input)",
         ring: "var(--ring)",
         chart: {
@@ -51,19 +71,19 @@ export default {
           "4": "var(--chart-4)",
           "5": "var(--chart-5)",
         },
-        sidebar: {
-          DEFAULT: "var(--sidebar-background)",
-          foreground: "var(--sidebar-foreground)",
-          primary: "var(--sidebar-primary)",
-          "primary-foreground": "var(--sidebar-primary-foreground)",
-          accent: "var(--sidebar-accent)",
-          "accent-foreground": "var(--sidebar-accent-foreground)",
-          border: "var(--sidebar-border)",
-          ring: "var(--sidebar-ring)",
-        },
+      },
+      boxShadow: {
+        card: "0 4px 20px rgba(17, 24, 39, 0.06)",
+        ring: "0 0 0 3px rgba(37, 99, 235, 0.25)"
+      },
+      borderRadius: {
+        lg: "var(--radius)",
+        md: "calc(var(--radius) - 2px)",
+        sm: "calc(var(--radius) - 4px)",
+        xl2: "1.25rem"
       },
       fontFamily: {
-        sans: ["var(--font-sans)"],
+        sans: ["Inter", "system-ui", "-apple-system", "Segoe UI", "Roboto", "sans-serif"],
         serif: ["var(--font-serif)"],
         mono: ["var(--font-mono)"],
       },
