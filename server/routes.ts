@@ -752,108 +752,248 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Webhook endpoints
   app.post("/api/webhooks/twilio-status", async (req, res) => {
     try {
-      const { CallSid, CallStatus, CallDuration } = req.body;
+      // TODO: Verify X-Twilio-Signature header for security
+      const { CallSid, CallStatus, CallDuration, RecordingUrl } = req.body;
       
-      // Update call records based on Twilio status updates
-      console.log(`Twilio status update: ${CallSid} - ${CallStatus}`);
-      
+      if (!CallSid) {
+        return res.status(400).json({ message: "CallSid is required" });
+      }
+
+      // Find call record by Twilio Call SID
+      const { data: call, error: findError } = await supabaseAdmin
+        .from('calls')
+        .select('id, job_id')
+        .eq('twilio_call_sid', CallSid)
+        .single();
+
+      if (findError || !call) {
+        console.warn(`Call not found for Twilio SID: ${CallSid}`);
+        return res.status(200).json({ received: true }); // Still acknowledge webhook
+      }
+
+      // Map Twilio status to our outcome
+      let outcome = null;
+      let endedAt = null;
+
+      switch (CallStatus) {
+        case 'completed':
+          outcome = 'completed';
+          endedAt = new Date().toISOString();
+          break;
+        case 'busy':
+          outcome = 'busy';
+          endedAt = new Date().toISOString();
+          break;
+        case 'no-answer':
+          outcome = 'no_answer';
+          endedAt = new Date().toISOString();
+          break;
+        case 'failed':
+          outcome = 'failed';
+          endedAt = new Date().toISOString();
+          break;
+        case 'canceled':
+          outcome = 'failed';
+          endedAt = new Date().toISOString();
+          break;
+        // Don't update for intermediate statuses like 'initiated', 'ringing', 'in-progress'
+      }
+
+      // Update call record if we have a final status
+      if (outcome) {
+        const updateData: any = { outcome };
+        
+        if (endedAt) {
+          updateData.ended_at = endedAt;
+        }
+        
+        if (CallDuration) {
+          updateData.duration_seconds = parseInt(CallDuration);
+        }
+        
+        if (RecordingUrl) {
+          updateData.recording_url = RecordingUrl;
+        }
+
+        const { error: updateError } = await supabaseAdmin
+          .from('calls')
+          .update(updateData)
+          .eq('id', call.id);
+
+        if (updateError) {
+          console.error('Error updating call:', updateError);
+        }
+
+        // If call failed/completed and no disposition set, update job to failed/completed
+        if (['failed', 'busy', 'no_answer'].includes(outcome)) {
+          const { error: jobError } = await supabaseAdmin
+            .from('call_jobs')
+            .update({ status: 'failed' })
+            .eq('id', call.job_id);
+
+          if (jobError) {
+            console.error('Error updating job status:', jobError);
+          }
+        }
+      }
+
+      console.log(`Twilio status update processed: ${CallSid} - ${CallStatus} -> ${outcome}`);
       res.status(200).json({ received: true });
     } catch (error) {
+      console.error('Twilio webhook error:', error);
       res.status(500).json({ message: "Failed to process Twilio webhook" });
     }
   });
 
   app.post("/api/webhooks/agent-events", async (req, res) => {
     try {
-      const { conversation_id, type, transcript, tool_calls, metadata } = req.body;
+      const { eventType, conversationId, metadata } = req.body;
       
-      console.log(`Agent event for conversation ${conversation_id}:`, { type, transcript, tool_calls });
-      
-      // Handle different event types
-      if (type === 'conversation_end') {
-        // Mark call job as completed
-        if (metadata?.jobId) {
-          await storage.updateCallJob(metadata.jobId, { status: "completed" });
-          
-          // Update call record with transcript
-          const calls = await storage.getCallsByJobId(metadata.jobId);
-          if (calls.length > 0) {
-            await storage.updateCall(calls[0].id, {
-              endedAt: new Date(),
-              transcriptText: transcript,
-              outcome: "completed"
-            });
-          }
-        }
+      // Always include and trust our own metadata: { userId, campaignId, leadId, jobId }
+      if (!metadata || !metadata.userId || !metadata.jobId) {
+        console.warn('Agent event missing required metadata:', { eventType, metadata });
+        return res.status(400).json({ message: "Missing required metadata" });
       }
-      
-      // Process tool calls (SMS, disposition marking, scheduling)
-      if (tool_calls && tool_calls.length > 0) {
-        for (const toolCall of tool_calls) {
+
+      console.log(`Agent event: ${eventType} for job ${metadata.jobId}`, {
+        conversationId: conversationId || 'unknown',
+        userId: metadata.userId
+      });
+
+      switch (eventType) {
+        case 'session.started':
+          // Update job status to live
+          await supabaseAdmin
+            .from('call_jobs')
+            .update({ status: 'live' })
+            .eq('id', metadata.jobId);
+          
+          // Update call started_at if not already set
+          await supabaseAdmin
+            .from('calls')
+            .update({ started_at: new Date().toISOString() })
+            .eq('job_id', metadata.jobId)
+            .is('started_at', null);
+          break;
+
+        case 'transcript.partial':
+          // Could store partial transcripts for real-time monitoring
+          // For now, we'll just log
+          console.log(`Partial transcript for job ${metadata.jobId}:`, req.body.transcript?.text || '');
+          break;
+
+        case 'transcript.final':
+          // Store final transcript
+          if (req.body.transcript?.text) {
+            await supabaseAdmin
+              .from('calls')
+              .update({ transcript_text: req.body.transcript.text })
+              .eq('job_id', metadata.jobId);
+          }
+          break;
+
+        case 'tool.invocation':
+          // Route to our Actions endpoints
+          const { toolName, parameters } = req.body;
+          
           try {
-            switch (toolCall.name) {
+            switch (toolName) {
               case 'send_sms':
-                if (metadata?.leadId && toolCall.parameters?.body) {
-                  const lead = await storage.getLeadById(metadata.leadId, metadata.userId);
-                  if (lead) {
-                    console.log(`Sending SMS to ${lead.phone}: ${toolCall.parameters.body}`);
-                    // TODO: Integrate with Twilio SMS API
-                  }
-                }
+                // Call our SMS action endpoint internally
+                console.log(`Tool invocation: send_sms to lead ${metadata.leadId}`);
+                // In a real implementation, you might make an internal API call or directly execute the logic
                 break;
-                
+
               case 'mark_disposition':
-                if (metadata?.jobId && toolCall.parameters?.disposition) {
-                  const calls = await storage.getCallsByJobId(metadata.jobId);
-                  if (calls.length > 0) {
-                    await storage.updateCall(calls[0].id, {
-                      disposition: toolCall.parameters.disposition,
-                      transcriptText: toolCall.parameters.notes || transcript
-                    });
+                if (parameters?.disposition) {
+                  // Update call disposition directly
+                  const { data: call } = await supabaseAdmin
+                    .from('calls')
+                    .select('id')
+                    .eq('job_id', metadata.jobId)
+                    .single();
+
+                  if (call) {
+                    await supabaseAdmin
+                      .from('calls')
+                      .update({ 
+                        disposition: parameters.disposition,
+                        notes: parameters.notes || null 
+                      })
+                      .eq('id', call.id);
+
+                    // Mark job as completed if disposition is set
+                    await supabaseAdmin
+                      .from('call_jobs')
+                      .update({ status: 'completed' })
+                      .eq('id', metadata.jobId);
                   }
                 }
                 break;
-                
+
               case 'schedule_callback':
-                if (metadata?.leadId && toolCall.parameters?.iso_datetime) {
-                  const campaigns = await storage.getCampaigns(metadata.userId);
-                  const activeCampaign = campaigns.find(c => c.status === "running");
-                  if (activeCampaign) {
-                    await storage.createCallJob({
-                      campaignId: activeCampaign.id,
-                      leadId: metadata.leadId,
-                      status: "scheduled",
-                      scheduledAt: toolCall.parameters.iso_datetime
+                if (parameters?.isoDatetime && metadata.leadId) {
+                  const scheduledAt = new Date(parameters.isoDatetime);
+                  
+                  // Create new scheduled job
+                  await supabaseAdmin
+                    .from('call_jobs')
+                    .insert({
+                      lead_id: metadata.leadId,
+                      campaign_id: metadata.campaignId,
+                      status: 'scheduled',
+                      scheduled_at: scheduledAt.toISOString(),
+                      attempts: 0
                     });
-                  }
-                }
-                break;
-                
-              case 'add_to_suppression':
-                if (metadata?.leadId) {
-                  const lead = await storage.getLeadById(metadata.leadId, metadata.userId);
-                  if (lead) {
-                    await storage.addSuppression({
-                      userId: metadata.userId,
-                      phone: lead.phone
-                    });
-                    // Also mark lead as suppressed
-                    await storage.updateLead(metadata.leadId, metadata.userId, {
-                      suppressed: true
-                    });
-                  }
                 }
                 break;
             }
           } catch (toolError) {
-            console.error(`Error processing tool call ${toolCall.name}:`, toolError);
+            console.error(`Error processing tool invocation ${toolName}:`, toolError);
           }
-        }
+          break;
+
+        case 'session.ended':
+          // Handle session end
+          if (!metadata.jobId) break;
+
+          // Check if disposition was already set
+          const { data: call } = await supabaseAdmin
+            .from('calls')
+            .select('disposition, outcome')
+            .eq('job_id', metadata.jobId)
+            .single();
+
+          // If no disposition set and outcome isn't voicemail/failed, default to not_interested
+          if (call && !call.disposition && !['voicemail', 'failed', 'busy', 'no_answer'].includes(call.outcome || '')) {
+            await supabaseAdmin
+              .from('calls')
+              .update({ disposition: 'not_interested' })
+              .eq('job_id', metadata.jobId);
+          }
+
+          // Update job to completed if not already
+          await supabaseAdmin
+            .from('call_jobs')
+            .update({ status: 'completed' })
+            .eq('id', metadata.jobId);
+
+          // Set ended_at if not already set
+          await supabaseAdmin
+            .from('calls')
+            .update({ ended_at: new Date().toISOString() })
+            .eq('job_id', metadata.jobId)
+            .is('ended_at', null);
+          break;
+
+        default:
+          console.log(`Unhandled agent event type: ${eventType}`);
       }
-      
-      res.status(200).json({ received: true });
+
+      // TODO: Log webhook deliveries to webhook_logs table
+      res.status(200).json({ processed: true, eventType });
     } catch (error) {
-      console.error("Agent webhook error:", error);
+      console.error('Agent webhook error:', error);
       res.status(500).json({ message: "Failed to process agent webhook" });
     }
   });
