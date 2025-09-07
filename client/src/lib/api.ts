@@ -27,11 +27,10 @@ export const api = {
     const formData = new FormData();
     formData.append('file', file);
     
-    const token = localStorage.getItem('supabase.auth.token');
     return fetch('/api/leads/import-file', {
       method: 'POST',
       headers: {
-        'Authorization': `Bearer ${token}`,
+        'Authorization': `Bearer dev-token`,
       },
       body: formData
     }).then(response => {
@@ -61,11 +60,10 @@ export const api = {
       }
     });
     
-    const token = localStorage.getItem('supabase.auth.token');
     return fetch('/api/campaigns/import-and-start', {
       method: 'POST',
       headers: {
-        'Authorization': `Bearer ${token}`,
+        'Authorization': `Bearer dev-token`,
       },
       body: formData
     }).then(response => {

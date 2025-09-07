@@ -304,7 +304,50 @@ export default function LeadsPage() {
                     </div>
 
                     <div className="border-t pt-6">
-                      <div className="bg-gray-50 border-2 border-dashed border-gray-300 rounded-lg p-8 text-center">
+                      <div 
+                        className="bg-gray-50 border-2 border-dashed border-gray-300 rounded-lg p-8 text-center hover:bg-gray-100 transition-colors cursor-pointer"
+                        onDragOver={(e) => {
+                          e.preventDefault();
+                          e.currentTarget.classList.add('border-blue-400', 'bg-blue-50');
+                        }}
+                        onDragLeave={(e) => {
+                          e.preventDefault();
+                          e.currentTarget.classList.remove('border-blue-400', 'bg-blue-50');
+                        }}
+                        onDrop={(e) => {
+                          e.preventDefault();
+                          e.currentTarget.classList.remove('border-blue-400', 'bg-blue-50');
+                          const files = e.dataTransfer.files;
+                          if (files.length > 0) {
+                            const file = files[0];
+                            if (file.type === 'text/csv' || file.name.endsWith('.csv')) {
+                              if (!batchCallData.campaignName.trim()) {
+                                toast({
+                                  variant: 'destructive',
+                                  title: 'Campaign name required',
+                                  description: 'Please enter a campaign name first',
+                                });
+                                return;
+                              }
+                              setIsUploading(true);
+                              const campaignData = {
+                                name: batchCallData.campaignName,
+                                system_prompt: batchCallData.systemPrompt || undefined,
+                                max_concurrency: batchCallData.maxConcurrency,
+                                window_start: "09:00",
+                                window_end: "18:00"
+                              };
+                              importCsvAndStartMutation.mutate({ file, campaignData });
+                            } else {
+                              toast({
+                                variant: 'destructive',
+                                title: 'Invalid file type',
+                                description: 'Please upload a CSV file',
+                              });
+                            }
+                          }
+                        }}
+                      >
                         <input
                           type="file"
                           accept=".csv"
@@ -313,14 +356,16 @@ export default function LeadsPage() {
                           id="csv-import-and-call"
                           data-testid="input-csv-import-and-call"
                         />
-                        <label htmlFor="csv-import-and-call">
-                          <div className="cursor-pointer">
+                        <label htmlFor="csv-import-and-call" className="cursor-pointer block">
+                          <div>
                             <Upload className="h-12 w-12 text-gray-400 mx-auto mb-4" />
+                            <p className="text-gray-600 mb-4">Drop your CSV file here or click to browse</p>
                             <Button 
                               className="w-full cursor-pointer bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700" 
                               disabled={isUploading || importCsvAndStartMutation.isPending || !batchCallData.campaignName.trim()}
                               data-testid="button-upload-and-call"
                               size="lg"
+                              type="button"
                             >
                               <Zap className="h-5 w-5 mr-2" />
                               {isUploading || importCsvAndStartMutation.isPending ? 'Starting Campaign...' : 'Upload CSV & Start Calling'}
