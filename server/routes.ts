@@ -53,6 +53,63 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // A4: Admin diagnostics endpoint
+  // Test ElevenLabs call directly
+  app.post("/api/admin/test-call", requireAuth, async (req, res) => {
+    try {
+      const { phone = "+15551234567" } = req.body;
+      
+      const elevenLabsApiKey = process.env.ELEVENLABS_API_KEY;
+      const agentId = process.env.ELEVENLABS_AGENT_ID;
+      
+      console.log('🧪 Testing ElevenLabs call to:', phone);
+      console.log('📞 Agent ID:', agentId);
+      console.log('🔑 API Key configured:', !!elevenLabsApiKey);
+
+      const payload = {
+        agent_id: agentId,
+        customer_phone: phone,
+        agent_phone: "+15559999999"
+      };
+
+      console.log('📡 Test payload:', JSON.stringify(payload, null, 2));
+
+      const response = await fetch('https://api.elevenlabs.io/v1/convai/conversations/phone', {
+        method: 'POST',
+        headers: {
+          'xi-api-key': elevenLabsApiKey,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(payload)
+      });
+
+      console.log(`🌐 ElevenLabs response: ${response.status}`);
+      
+      const responseText = await response.text();
+      console.log(`📄 Response body:`, responseText);
+
+      if (!response.ok) {
+        return res.json({ 
+          success: false, 
+          error: responseText,
+          status: response.status
+        });
+      }
+
+      const result = JSON.parse(responseText);
+      console.log('✅ ElevenLabs call successful!');
+      
+      res.json({ 
+        success: true, 
+        response: result,
+        message: `Real ElevenLabs call initiated to ${phone}!` 
+      });
+
+    } catch (error) {
+      console.error('🔥 Test call error:', error);
+      res.json({ success: false, error: error.message });
+    }
+  });
+
   app.get("/api/admin/metrics", requireAuth, requireActiveSubscription, async (req, res) => {
     try {
       // Get campaigns stats
