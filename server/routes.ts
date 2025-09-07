@@ -530,78 +530,221 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Actions endpoints
+  // Actions endpoints (used by ElevenLabs agent tools)
   app.post("/api/actions/send-sms", requireAuth, requireActiveSubscription, async (req, res) => {
     try {
-      const { leadId, body } = req.body;
-      
-      const lead = await storage.getLeadById(leadId, req.userId);
-      if (!lead) {
-        return res.status(404).json({ message: "Lead not found" });
+      const { leadId, phone, body } = req.body;
+
+      if (!body || body.trim().length === 0) {
+        return res.status(400).json({ message: "SMS body is required" });
       }
 
-      // This would integrate with Twilio's SMS API
-      console.log(`Sending SMS to ${lead.phone}: ${body}`);
-      
-      res.json({ sent: true });
-    } catch (error) {
-      res.status(500).json({ message: "Failed to send SMS" });
+      let recipientPhone = phone;
+
+      // Resolve phone from leadId if needed
+      if (leadId && !phone) {
+        const { data: lead, error } = await supabaseAdmin
+          .from('leads')
+          .select('phone')
+          .eq('id', leadId)
+          .eq('user_id', req.userId)
+          .single();
+
+        if (error || !lead) {
+          return res.status(404).json({ message: "Lead not found" });
+        }
+        recipientPhone = lead.phone;
+      }
+
+      if (!recipientPhone) {
+        return res.status(400).json({ message: "Phone number is required" });
+      }
+
+      // Get user's Twilio phone number
+      const { data: user } = await supabaseAdmin
+        .from('users_app')
+        .select('twilio_phone')
+        .eq('id', req.userId)
+        .single();
+
+      if (!user?.twilio_phone) {
+        return res.status(400).json({ message: "No Twilio phone number allocated. Please allocate one in Settings." });
+      }
+
+      // Initialize Twilio client
+      const twilioClient = twilio(
+        process.env.TWILIO_ACCOUNT_SID!,
+        process.env.TWILIO_AUTH_TOKEN!
+      );
+
+      // Send SMS
+      const message = await twilioClient.messages.create({
+        body: body.trim(),
+        to: recipientPhone,
+        from: user.twilio_phone,
+        ...(process.env.TWILIO_MESSAGING_SERVICE_SID && {
+          messagingServiceSid: process.env.TWILIO_MESSAGING_SERVICE_SID
+        })
+      });
+
+      // TODO: Log activity to activity_log table
+      console.log(`SMS sent to ${recipientPhone} from ${user.twilio_phone}: ${body.trim()}`);
+
+      res.json({ 
+        sent: true, 
+        messageSid: message.sid,
+        to: recipientPhone,
+        from: user.twilio_phone 
+      });
+    } catch (error: any) {
+      console.error('Send SMS error:', error);
+      res.status(500).json({ 
+        message: "Failed to send SMS", 
+        error: error.message || "Unknown error" 
+      });
     }
   });
 
   app.post("/api/actions/mark-disposition", requireAuth, requireActiveSubscription, async (req, res) => {
     try {
       const { jobId, disposition, notes } = req.body;
-      
-      const job = await storage.updateCallJob(jobId, {
-        status: "completed"
+
+      if (!jobId || !disposition) {
+        return res.status(400).json({ message: "Job ID and disposition are required" });
+      }
+
+      // Valid dispositions
+      const validDispositions = ['interested', 'callback', 'not_interested', 'voicemail', 'bad_number'];
+      if (!validDispositions.includes(disposition)) {
+        return res.status(400).json({ message: "Invalid disposition value" });
+      }
+
+      // Get the call record associated with this job
+      const { data: call, error: callError } = await supabaseAdmin
+        .from('calls')
+        .select('id')
+        .eq('job_id', jobId)
+        .single();
+
+      if (callError || !call) {
+        return res.status(404).json({ message: "Call record not found for this job" });
+      }
+
+      // Update call disposition
+      const { error: updateCallError } = await supabaseAdmin
+        .from('calls')
+        .update({ 
+          disposition, 
+          notes: notes || null 
+        })
+        .eq('id', call.id);
+
+      if (updateCallError) {
+        throw updateCallError;
+      }
+
+      // Update job status to completed
+      const { data: updatedJob, error: jobError } = await supabaseAdmin
+        .from('call_jobs')
+        .update({ status: 'completed' })
+        .eq('id', jobId)
+        .select()
+        .single();
+
+      if (jobError) {
+        throw jobError;
+      }
+
+      res.json({
+        success: true,
+        job: updatedJob,
+        disposition,
+        notes: notes || null
       });
-
-      if (!job) {
-        return res.status(404).json({ message: "Call job not found" });
-      }
-
-      // Update the call record with disposition
-      const calls = await storage.getCallsByJobId(jobId);
-      if (calls.length > 0) {
-        await storage.updateCall(calls[0].id, {
-          disposition,
-          transcriptText: notes
-        });
-      }
-
-      res.json({ updated: true });
     } catch (error) {
+      console.error('Mark disposition error:', error);
       res.status(500).json({ message: "Failed to mark disposition" });
     }
   });
 
   app.post("/api/actions/schedule-callback", requireAuth, requireActiveSubscription, async (req, res) => {
     try {
-      const { leadId, isoDatetime } = req.body;
-      
-      const lead = await storage.getLeadById(leadId, req.userId);
-      if (!lead) {
+      const { leadId, jobId, isoDatetime } = req.body;
+
+      if (!isoDatetime) {
+        return res.status(400).json({ message: "ISO datetime is required" });
+      }
+
+      const scheduledAt = new Date(isoDatetime);
+      if (isNaN(scheduledAt.getTime())) {
+        return res.status(400).json({ message: "Invalid datetime format" });
+      }
+
+      if (scheduledAt <= new Date()) {
+        return res.status(400).json({ message: "Callback must be scheduled for future time" });
+      }
+
+      let targetLeadId = leadId;
+      let targetCampaignId = null;
+
+      // If jobId provided, get lead and campaign from existing job
+      if (jobId && !leadId) {
+        const { data: job, error } = await supabaseAdmin
+          .from('call_jobs')
+          .select('lead_id, campaign_id')
+          .eq('id', jobId)
+          .single();
+
+        if (error || !job) {
+          return res.status(404).json({ message: "Job not found" });
+        }
+        
+        targetLeadId = job.lead_id;
+        targetCampaignId = job.campaign_id;
+      }
+
+      if (!targetLeadId) {
+        return res.status(400).json({ message: "Lead ID is required (directly or via job ID)" });
+      }
+
+      // Verify lead ownership
+      const { data: lead, error: leadError } = await supabaseAdmin
+        .from('leads')
+        .select('id')
+        .eq('id', targetLeadId)
+        .eq('user_id', req.userId)
+        .single();
+
+      if (leadError || !lead) {
         return res.status(404).json({ message: "Lead not found" });
       }
 
-      // Find an active campaign for this user (simplified)
-      const campaigns = await storage.getCampaigns(req.userId);
-      const activeCampaign = campaigns.find(c => c.status === "running");
-      
-      if (!activeCampaign) {
-        return res.status(400).json({ message: "No active campaign found" });
+      // Create new scheduled call job
+      const newJob = {
+        lead_id: targetLeadId,
+        campaign_id: targetCampaignId,
+        status: 'scheduled' as const,
+        scheduled_at: scheduledAt.toISOString(),
+        attempts: 0
+      };
+
+      const { data: createdJob, error: createError } = await supabaseAdmin
+        .from('call_jobs')
+        .insert(newJob)
+        .select()
+        .single();
+
+      if (createError) {
+        throw createError;
       }
 
-      const job = await storage.createCallJob({
-        campaignId: activeCampaign.id,
-        leadId: leadId,
-        status: "scheduled",
-        scheduledAt: isoDatetime
+      res.json({
+        success: true,
+        job: createdJob,
+        scheduledFor: scheduledAt.toISOString()
       });
-
-      res.json(job);
     } catch (error) {
+      console.error('Schedule callback error:', error);
       res.status(500).json({ message: "Failed to schedule callback" });
     }
   });
