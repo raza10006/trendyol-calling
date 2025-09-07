@@ -30,44 +30,6 @@ export default function SettingsPage() {
     enabled: true
   });
 
-  // Activate subscription mutation
-  const activateMutation = useMutation({
-    mutationFn: api.activateDummySubscription,
-    onSuccess: (data) => {
-      queryClient.invalidateQueries({ queryKey: ['/api/users/me'] });
-      toast({
-        title: 'Subscription activated!',
-        description: data.message || 'Your subscription is now active',
-      });
-    },
-    onError: (error: any) => {
-      toast({
-        variant: 'destructive',
-        title: 'Activation failed',
-        description: error.message,
-      });
-    }
-  });
-
-  // Cancel subscription mutation
-  const cancelMutation = useMutation({
-    mutationFn: api.cancelDummySubscription,
-    onSuccess: (data) => {
-      queryClient.invalidateQueries({ queryKey: ['/api/users/me'] });
-      toast({
-        title: 'Subscription canceled',
-        description: data.message || 'Your subscription has been canceled',
-      });
-    },
-    onError: (error: any) => {
-      toast({
-        variant: 'destructive',
-        title: 'Cancellation failed',
-        description: error.message,
-      });
-    }
-  });
-
   // Allocate number mutation
   const allocateNumberMutation = useMutation({
     mutationFn: api.allocateNumber,
@@ -103,63 +65,21 @@ export default function SettingsPage() {
         <p className="text-gray-600">Manage your account and system preferences</p>
       </div>
 
-      {/* Subscription Card */}
-      <Card className={userData?.is_active_subscriber ? 'border-green-200 bg-green-50' : 'border-blue-200 bg-blue-50'}>
-        <CardHeader>
-          <CardTitle className="flex items-center">
-            <CreditCard className="h-5 w-5 mr-2" />
-            Subscription
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          {userData?.is_active_subscriber ? (
-            <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center space-x-3">
-                  <CheckCircle className="h-8 w-8 text-green-600" />
-                  <div>
-                    <div className="flex items-center space-x-2">
-                      <Badge className="bg-green-100 text-green-800">Active</Badge>
-                      <span className="font-medium">Pro ($100/mo)</span>
-                    </div>
-                    <p className="text-green-700 text-sm">Your subscription is active. Unlimited usage (fair use).</p>
-                  </div>
-                </div>
+      {/* Free Trial Banner */}
+      <Card className="border-green-200 bg-green-50">
+        <CardContent className="p-6">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center space-x-3">
+              <CheckCircle className="h-8 w-8 text-green-600" />
+              <div>
+                <h3 className="text-lg font-medium text-green-900">Free Trial Active</h3>
+                <p className="text-green-700">All features enabled • Payments coming soon</p>
               </div>
-              <Button 
-                variant="outline" 
-                size="sm"
-                onClick={() => {
-                  if (confirm('Cancel your subscription? You will lose access to premium features.')) {
-                    cancelMutation.mutate();
-                  }
-                }}
-                disabled={cancelMutation.isPending}
-                data-testid="button-cancel-subscription"
-              >
-                {cancelMutation.isPending ? 'Canceling...' : 'Cancel (dummy)'}
-              </Button>
             </div>
-          ) : (
-            <div className="space-y-4">
-              <div className="flex items-center space-x-3">
-                <AlertCircle className="h-8 w-8 text-blue-600" />
-                <div>
-                  <div className="flex items-center space-x-2">
-                    <Badge variant="secondary">Free trial (demo)</Badge>
-                  </div>
-                  <p className="text-blue-700 text-sm">Activate your subscription to continue using all features.</p>
-                </div>
-              </div>
-              <Button 
-                onClick={() => activateMutation.mutate()}
-                disabled={activateMutation.isPending}
-                data-testid="button-activate-subscription"
-              >
-                {activateMutation.isPending ? 'Activating...' : 'Activate $100/mo (dummy)'}
-              </Button>
-            </div>
-          )}
+            <Badge className="bg-green-100 text-green-800">
+              Full Access
+            </Badge>
+          </div>
         </CardContent>
       </Card>
 

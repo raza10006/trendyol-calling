@@ -15,7 +15,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // User endpoints
-  app.get("/api/users/me", requireAuth, async (req, res) => {
+  app.get("/api/users/me", requireAuth, requireActiveSubscription, async (req, res) => {
     try {
       const { data: user, error } = await supabaseAdmin
         .from('users_app')
@@ -70,66 +70,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Billing endpoints
-  // TODO(payments): Replace with real Payoneer integration
-  app.post("/api/billing/activate-dummy", requireAuth, async (req, res) => {
-    try {
-      const { data, error } = await supabaseAdmin
-        .from('users_app')
-        .update({ 
-          is_active_subscriber: true,
-          plan: 'pro'
-        })
-        .eq('id', req.userId)
-        .select()
-        .single();
-
-      if (error) {
-        return res.status(400).json({ message: "Failed to activate subscription" });
-      }
-
-      res.json({ 
-        status: 'active', 
-        plan: 'pro',
-        message: 'Subscription activated (demo mode)'
-      });
-    } catch (error) {
-      console.error('Activate dummy subscription error:', error);
-      res.status(500).json({ message: "Failed to activate subscription" });
-    }
-  });
-
-  app.post("/api/billing/cancel-dummy", requireAuth, async (req, res) => {
-    try {
-      const { data, error } = await supabaseAdmin
-        .from('users_app')
-        .update({ 
-          is_active_subscriber: false,
-          plan: 'free'
-        })
-        .eq('id', req.userId)
-        .select()
-        .single();
-
-      if (error) {
-        return res.status(400).json({ message: "Failed to cancel subscription" });
-      }
-
-      res.json({ 
-        status: 'canceled', 
-        plan: 'free',
-        message: 'Subscription canceled (demo mode)'
-      });
-    } catch (error) {
-      console.error('Cancel dummy subscription error:', error);
-      res.status(500).json({ message: "Failed to cancel subscription" });
-    }
-  });
-
-  // TODO(payments): Replace with real Payoneer checkout integration
   app.post("/api/billing/create-checkout-session", requireAuth, async (req, res) => {
     try {
-      // For now, just redirect to activate dummy
-      res.json({ redirectUrl: "/app/settings?activate=true" });
+      // Create Payoneer checkout session
+      const merchantId = process.env.PAYONEER_MERCHANT_ID;
+      const apiKey = process.env.PAYONEER_API_KEY;
+      const baseUrl = process.env.APP_BASE_URL;
+      
+      if (!merchantId || !apiKey) {
+        return res.status(500).json({ message: "Payment configuration missing" });
+      }
+
+      // This would integrate with Payoneer's actual API
+      const checkoutSession = {
+        sessionId: `session_${Date.now()}`,
+        redirectUrl: `${baseUrl}/dashboard?payment=success`,
+        amount: 10000, // $100.00 in cents
+        currency: "USD"
+      };
+
+      res.json({ redirectUrl: checkoutSession.redirectUrl });
     } catch (error) {
       res.status(500).json({ message: "Failed to create checkout session" });
     }

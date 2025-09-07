@@ -8,13 +8,6 @@ export const api = {
   updateBookingLink: (booking_link: string) => 
     apiRequest("POST", "/api/users/booking-link", { booking_link }),
 
-  // Billing (dummy)
-  activateDummySubscription: () =>
-    apiRequest("POST", "/api/billing/activate-dummy"),
-    
-  cancelDummySubscription: () =>
-    apiRequest("POST", "/api/billing/cancel-dummy"),
-
   // Numbers
   allocateNumber: () => 
     apiRequest("POST", "/api/numbers/allocate"),

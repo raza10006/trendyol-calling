@@ -1,7 +1,6 @@
 import { useAuth } from '@/components/auth/auth-provider';
 import { Button } from '@/components/ui/button';
 import { Link, useLocation } from 'wouter';
-import Footer from '@/components/marketing/footer';
 import { 
   LayoutDashboard, 
   Users, 
@@ -114,11 +113,6 @@ export default function AppLayout({ children }: AppLayoutProps) {
             {children}
           </div>
         </main>
-      </div>
-      
-      {/* Footer */}
-      <div className="pl-64">
-        <Footer />
       </div>
     </div>
   );
