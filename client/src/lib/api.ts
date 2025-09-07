@@ -22,6 +22,60 @@ export const api = {
   importAndCall: (leads: any[], campaignName: string, systemPrompt?: string, maxConcurrency?: number) => 
     apiRequest("POST", "/api/leads/import-and-call", { leads, campaignName, systemPrompt, maxConcurrency }),
 
+  // Import CSV file (multipart)
+  importCsvFile: async (file: File) => {
+    const formData = new FormData();
+    formData.append('file', file);
+    
+    const token = localStorage.getItem('supabase.auth.token');
+    return fetch('/api/leads/import-file', {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${token}`,
+      },
+      body: formData
+    }).then(response => {
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+      return response.json();
+    });
+  },
+
+  // Import CSV and start campaign (multipart)
+  importCsvAndStartCampaign: async (file: File, campaignData: {
+    name: string;
+    agent_preset_id?: string;
+    system_prompt?: string;
+    max_concurrency?: number;
+    window_start?: string;
+    window_end?: string;
+  }) => {
+    const formData = new FormData();
+    formData.append('file', file);
+    
+    // Add campaign data to form
+    Object.entries(campaignData).forEach(([key, value]) => {
+      if (value !== undefined && value !== null) {
+        formData.append(key, value.toString());
+      }
+    });
+    
+    const token = localStorage.getItem('supabase.auth.token');
+    return fetch('/api/campaigns/import-and-start', {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${token}`,
+      },
+      body: formData
+    }).then(response => {
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+      return response.json();
+    });
+  },
+
   suppressLead: (id: string) => 
     apiRequest("POST", `/api/leads/${id}/suppress`),
 

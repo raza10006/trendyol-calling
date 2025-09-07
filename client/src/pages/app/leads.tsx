@@ -113,36 +113,64 @@ export default function LeadsPage() {
     }
   });
 
+  // CSV file upload mutation
+  const csvUploadMutation = useMutation({
+    mutationFn: api.importCsvFile,
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ['/api/leads'] });
+      toast({
+        title: 'CSV imported successfully!',
+        description: `Imported: ${data.inserted}, Skipped invalid: ${data.skipped_invalid}, Skipped duplicates: ${data.skipped_duplicates}`,
+      });
+      setIsUploading(false);
+    },
+    onError: (error: any) => {
+      toast({
+        variant: 'destructive',
+        title: 'CSV import failed',
+        description: error.message,
+      });
+      setIsUploading(false);
+    }
+  });
+
   const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
 
     setIsUploading(true);
-    
-    Papa.parse(file, {
-      header: true,
-      complete: (results) => {
-        const leadsData = results.data.filter((row: any) => row.name && row.phone);
-        importMutation.mutate(leadsData);
-        setIsUploading(false);
-      },
-      error: () => {
-        toast({
-          variant: 'destructive',
-          title: 'Upload failed',
-          description: 'Failed to parse CSV file',
-        });
-        setIsUploading(false);
-      }
-    });
-
-    // Clear input
+    csvUploadMutation.mutate(file);
     event.target.value = '';
   };
 
   const handleSuppressLead = (id: string) => {
     suppressMutation.mutate(id);
   };
+
+  // Import CSV and start campaign mutation
+  const importCsvAndStartMutation = useMutation({
+    mutationFn: ({ file, campaignData }: { file: File; campaignData: any }) => 
+      api.importCsvAndStartCampaign(file, campaignData),
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ['/api/leads'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/campaigns'] });
+      setIsImportAndCallOpen(false);
+      setBatchCallData({ campaignName: '', systemPrompt: '', maxConcurrency: 5 });
+      toast({
+        title: 'Campaign started successfully!',
+        description: data.message,
+      });
+      setIsUploading(false);
+    },
+    onError: (error: any) => {
+      toast({
+        variant: 'destructive',
+        title: 'Failed to start campaign',
+        description: error.message,
+      });
+      setIsUploading(false);
+    }
+  });
 
   const handleImportAndCall = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -159,38 +187,15 @@ export default function LeadsPage() {
 
     setIsUploading(true);
     
-    Papa.parse(file, {
-      header: true,
-      complete: (results) => {
-        const leadsData = results.data.filter((row: any) => row.name && row.phone);
-        
-        if (leadsData.length === 0) {
-          toast({
-            variant: 'destructive',
-            title: 'No valid leads found',
-            description: 'CSV must contain name and phone columns with data',
-          });
-          setIsUploading(false);
-          return;
-        }
+    const campaignData = {
+      name: batchCallData.campaignName,
+      system_prompt: batchCallData.systemPrompt || undefined,
+      max_concurrency: batchCallData.maxConcurrency,
+      window_start: "09:00",
+      window_end: "18:00"
+    };
 
-        importAndCallMutation.mutate({
-          leads: leadsData,
-          ...batchCallData
-        });
-        setIsUploading(false);
-      },
-      error: () => {
-        toast({
-          variant: 'destructive',
-          title: 'Upload failed',
-          description: 'Failed to parse CSV file',
-        });
-        setIsUploading(false);
-      }
-    });
-
-    // Clear input
+    importCsvAndStartMutation.mutate({ file, campaignData });
     event.target.value = '';
   };
 
@@ -215,11 +220,11 @@ export default function LeadsPage() {
             <Button 
               variant="outline"
               className="cursor-pointer" 
-              disabled={isUploading}
+              disabled={isUploading || csvUploadMutation.isPending}
               data-testid="button-upload-csv"
             >
               <Upload className="h-4 w-4 mr-2" />
-              {isUploading ? 'Uploading...' : 'Upload CSV'}
+              {isUploading || csvUploadMutation.isPending ? 'Uploading...' : 'Upload CSV'}
             </Button>
           </label>
 
@@ -284,11 +289,11 @@ export default function LeadsPage() {
                   <label htmlFor="csv-import-and-call">
                     <Button 
                       className="w-full cursor-pointer" 
-                      disabled={isUploading || importAndCallMutation.isPending || !batchCallData.campaignName.trim()}
+                      disabled={isUploading || importCsvAndStartMutation.isPending || !batchCallData.campaignName.trim()}
                       data-testid="button-upload-and-call"
                     >
                       <Zap className="h-4 w-4 mr-2" />
-                      {isUploading || importAndCallMutation.isPending ? 'Starting Campaign...' : 'Upload CSV & Start Calling'}
+                      {isUploading || importCsvAndStartMutation.isPending ? 'Starting Campaign...' : 'Upload CSV & Start Calling'}
                     </Button>
                   </label>
                 </div>
