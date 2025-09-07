@@ -24,7 +24,19 @@ export const requireAuth = async (req: Request, res: Response, next: NextFunctio
 
     const token = authHeader.split(' ')[1];
     
-    // Verify JWT token with Supabase
+    // Handle development mode with mock auth
+    if (token === 'dev-token') {
+      // Mock user for development
+      req.userId = 'user_123';
+      req.userEmail = 'john@example.com';
+      
+      // Ensure users_app record exists (upsert)
+      await ensureUserRecord('user_123', 'john@example.com');
+      
+      return next();
+    }
+    
+    // Verify JWT token with Supabase in production
     const { data: { user }, error } = await supabase.auth.getUser(token);
     
     if (error || !user) {

@@ -102,6 +102,10 @@ export function AuthProvider({ children }: AuthProviderProps) {
       
       setUser(mockUser);
       setLocation('/app/overview');
+      toast({
+        title: "Welcome!",
+        description: "You have been successfully signed in.",
+      });
       return;
     }
 
