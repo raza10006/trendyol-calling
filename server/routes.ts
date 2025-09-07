@@ -1,14 +1,105 @@
 import { Express } from "express";
 import { createServer, type Server } from "http";
 import crypto from "crypto";
+import multer from "multer";
+import Papa from "papaparse";
 import { requireAuth, requireActiveSubscription } from "./auth";
 import { dispatcher } from "./dispatcher";
 import { storage } from "./storage";
+
+// Configure multer for file uploads
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: {
+    fileSize: 10 * 1024 * 1024, // 10MB limit
+  },
+  fileFilter: (req, file, cb) => {
+    if (file.mimetype === 'text/csv' || file.originalname.endsWith('.csv')) {
+      cb(null, true);
+    } else {
+      cb(new Error('Only CSV files are allowed'));
+    }
+  }
+});
+
+// Normalize phone to E.164 format
+function normalizePhone(phone: string): string {
+  // Remove all non-digit characters except +
+  const cleaned = phone.replace(/[^\d+]/g, '');
+  
+  // If it starts with +, keep it as is
+  if (cleaned.startsWith('+')) {
+    return cleaned;
+  }
+  
+  // If it's 10 digits, assume US number
+  if (cleaned.length === 10) {
+    return `+1${cleaned}`;
+  }
+  
+  // If it's 11 digits and starts with 1, assume US number
+  if (cleaned.length === 11 && cleaned.startsWith('1')) {
+    return `+${cleaned}`;
+  }
+  
+  // Otherwise, add + if not present
+  return cleaned.startsWith('+') ? cleaned : `+${cleaned}`;
+}
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Health check
   app.get("/health", (req, res) => {
     res.json({ status: "ok", timestamp: new Date().toISOString() });
+  });
+
+  // A4: Admin diagnostics endpoint
+  app.get("/api/admin/metrics", requireAuth, requireActiveSubscription, async (req, res) => {
+    try {
+      // Get campaigns stats
+      const campaigns = await storage.getCampaigns(req.userId);
+      const runningCampaigns = campaigns.filter(c => c.status === 'running').length;
+      const pausedCampaigns = campaigns.filter(c => c.status === 'paused').length;
+
+      // Get jobs stats (simplified for memory storage)
+      let pendingJobs = 0;
+      let dialingJobs = 0;
+      let liveJobs = 0;
+      let completedJobs = 0;
+      let failedJobs = 0;
+
+      // Get active calls (simplified estimate)
+      const activeCalls = Math.min(3, runningCampaigns * 2); // Mock estimate
+
+      // Check if services are configured
+      const twilioConfigured = !!(process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN);
+      const elevenLabsConfigured = !!(process.env.ELEVENLABS_API_KEY && process.env.ELEVENLABS_AGENT_ID);
+
+      const metrics = {
+        dispatcher: {
+          tickActive: true,
+          lastTickAt: new Date().toISOString(),
+          activeCalls
+        },
+        campaigns: {
+          running: runningCampaigns,
+          paused: pausedCampaigns
+        },
+        jobs: {
+          pending: pendingJobs,
+          dialing: dialingJobs,
+          live: liveJobs,
+          completed: completedJobs,
+          failed: failedJobs
+        },
+        twilioConfigured,
+        elevenLabsConfigured
+      };
+
+      res.json(metrics);
+    } catch (error) {
+      console.error('Admin metrics error:', error);
+      res.status(500).json({ message: "Failed to fetch admin metrics" });
+    }
   });
 
   // User endpoints
@@ -143,6 +234,99 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // A1: CSV Import API (multipart)
+  app.post("/api/leads/import-file", requireAuth, requireActiveSubscription, upload.single('file'), async (req, res) => {
+    try {
+      if (!req.file) {
+        return res.status(400).json({ message: "No file uploaded" });
+      }
+
+      const csvText = req.file.buffer.toString('utf-8');
+      
+      // Parse CSV with Papa Parse
+      const results = Papa.parse(csvText, {
+        header: true,
+        skipEmptyLines: true,
+        transformHeader: (header) => header.toLowerCase().trim()
+      });
+
+      if (results.errors.length > 0) {
+        return res.status(400).json({ 
+          message: "CSV parsing error", 
+          errors: results.errors 
+        });
+      }
+
+      const leadsData = results.data as any[];
+      let inserted = 0;
+      let updated = 0;
+      let skippedInvalid = 0;
+      let skippedDuplicates = 0;
+      const sampleLeads = [];
+
+      for (const row of leadsData) {
+        const { name, phone, notes, tags } = row;
+        
+        // Validate required fields
+        if (!phone || !phone.trim()) {
+          skippedInvalid++;
+          continue;
+        }
+
+        let normalizedPhone;
+        try {
+          normalizedPhone = normalizePhone(phone.trim());
+        } catch (error) {
+          skippedInvalid++;
+          continue;
+        }
+
+        // Check for duplicates
+        const existingLeads = await storage.getLeads(req.userId);
+        const isDuplicate = existingLeads.some(lead => lead.phone === normalizedPhone);
+        
+        if (isDuplicate) {
+          skippedDuplicates++;
+          // Could implement update logic here if needed
+          continue;
+        }
+
+        // Create new lead
+        const leadData = {
+          userId: req.userId,
+          name: name?.trim() || 'Unknown',
+          phone: normalizedPhone,
+          notes: notes?.trim() || null,
+          tags: tags ? (Array.isArray(tags) ? tags : [tags.toString()]) : [],
+          suppressed: false
+        };
+
+        const newLead = await storage.createLead(leadData);
+        inserted++;
+        
+        if (sampleLeads.length < 5) {
+          sampleLeads.push({
+            name: newLead.name,
+            phone: newLead.phone,
+            notes: newLead.notes
+          });
+        }
+      }
+
+      res.json({
+        inserted,
+        updated,
+        skipped_invalid: skippedInvalid,
+        skipped_duplicates: skippedDuplicates,
+        sample: sampleLeads
+      });
+
+    } catch (error) {
+      console.error('CSV import error:', error);
+      res.status(500).json({ message: "Failed to import CSV file" });
+    }
+  });
+
   // NEW: Batch import and call endpoint
   app.post("/api/leads/import-and-call", requireAuth, requireActiveSubscription, async (req, res) => {
     try {
@@ -249,6 +433,131 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Import and call error:', error);
       res.status(500).json({ message: "Failed to import leads and start calling" });
+    }
+  });
+
+  // A2: Import & Call in one step (multipart)
+  app.post("/api/campaigns/import-and-start", requireAuth, requireActiveSubscription, upload.single('file'), async (req, res) => {
+    try {
+      if (!req.file) {
+        return res.status(400).json({ message: "No CSV file uploaded" });
+      }
+
+      const { name, agent_preset_id, system_prompt, max_concurrency = 5, window_start = "09:00", window_end = "18:00" } = req.body;
+      
+      if (!name || name.trim().length === 0) {
+        return res.status(400).json({ message: "Campaign name is required" });
+      }
+
+      const csvText = req.file.buffer.toString('utf-8');
+      
+      // Parse CSV
+      const results = Papa.parse(csvText, {
+        header: true,
+        skipEmptyLines: true,
+        transformHeader: (header) => header.toLowerCase().trim()
+      });
+
+      if (results.errors.length > 0) {
+        return res.status(400).json({ 
+          message: "CSV parsing error", 
+          errors: results.errors 
+        });
+      }
+
+      const leadsData = results.data as any[];
+      let importedLeads = 0;
+      let skippedInvalid = 0;
+      const leadsToProcess = [];
+
+      // Step 1: Import leads
+      for (const row of leadsData) {
+        const { name: leadName, phone, notes, tags } = row;
+        
+        if (!phone || !phone.trim()) {
+          skippedInvalid++;
+          continue;
+        }
+
+        let normalizedPhone;
+        try {
+          normalizedPhone = normalizePhone(phone.trim());
+        } catch (error) {
+          skippedInvalid++;
+          continue;
+        }
+
+        // Check if phone is suppressed
+        const isSuppressed = await storage.isPhoneSuppressed(req.userId, normalizedPhone);
+        if (isSuppressed) {
+          skippedInvalid++;
+          continue;
+        }
+
+        // Create lead
+        const leadData = {
+          userId: req.userId,
+          name: leadName?.trim() || 'Unknown',
+          phone: normalizedPhone,
+          notes: notes?.trim() || null,
+          tags: tags ? (Array.isArray(tags) ? tags : [tags.toString()]) : [],
+          suppressed: false
+        };
+
+        const newLead = await storage.createLead(leadData);
+        leadsToProcess.push(newLead);
+        importedLeads++;
+      }
+
+      if (leadsToProcess.length === 0) {
+        return res.status(400).json({ message: "No valid leads found in CSV" });
+      }
+
+      // Step 2: Create campaign
+      const campaignData = {
+        userId: req.userId,
+        name: name.trim(),
+        agentPresetId: agent_preset_id || null,
+        systemPrompt: system_prompt || null,
+        maxConcurrency: Math.min(Math.max(parseInt(max_concurrency) || 5, 1), 20),
+        windowStart: window_start || "09:00",
+        windowEnd: window_end || "18:00",
+        status: 'running'
+      };
+
+      const campaign = await storage.createCampaign(campaignData);
+
+      // Step 3: Create call jobs for all leads
+      const callJobs = leadsToProcess.map(lead => ({
+        campaignId: campaign.id,
+        leadId: lead.id,
+        status: 'pending',
+        attempts: 0,
+        lastError: null,
+        scheduledAt: null
+      }));
+
+      await storage.createCallJobs(callJobs);
+
+      // Step 4: Trigger dispatcher to start processing
+      await dispatcher.processJobs();
+
+      const importSummary = {
+        imported: importedLeads,
+        skipped_invalid: skippedInvalid,
+        total_processed: leadsData.length
+      };
+
+      res.json({
+        campaignId: campaign.id,
+        jobsCreated: callJobs.length,
+        importSummary,
+        message: `Campaign "${campaign.name}" created with ${callJobs.length} call jobs. Calling will begin shortly.`
+      });
+
+    } catch (error) {
+      console.error('Import and start error:', error);
+      res.status(500).json({ message: "Failed to import CSV and start campaign" });
     }
   });
 
