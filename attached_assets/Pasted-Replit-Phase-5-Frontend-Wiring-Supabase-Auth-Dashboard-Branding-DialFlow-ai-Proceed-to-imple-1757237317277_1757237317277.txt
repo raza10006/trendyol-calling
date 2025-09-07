@@ -1,0 +1,223 @@
+Replit — Phase 5: Frontend Wiring (Supabase Auth, Dashboard, Branding DialFlow.ai)
+
+Proceed to implement the complete web app UI and wire it to the existing APIs. Keep the light theme and DialFlow.ai branding. Pause after each section with a short summary + diffs.
+
+0) Prereqs
+
+Use Supabase Auth in the frontend (no Clerk).
+
+Read SUPABASE_URL + SUPABASE_ANON_KEY from env.
+
+All authenticated API calls include Authorization: Bearer <supabase access token>.
+
+1) App shell & routing
+
+Next.js (app router) structure:
+
+/ (marketing)
+
+/pricing (temporary: “Free trial – payments coming soon”)
+
+/auth (sign in/up screens with Supabase Auth UI you implement)
+
+/app (protected layout with left nav) containing:
+
+/app/overview
+
+/app/leads
+
+/app/campaigns
+
+/app/results
+
+/app/calendar
+
+/app/settings
+
+Add protected route guard: if no Supabase session, redirect to /auth.
+
+2) Branding & theme (DialFlow.ai)
+
+Apply the light palette tokens we defined earlier:
+
+bg: #FFFFFF, sections: #F9FAFB / #F1F5F9
+
+brand: #2563EB (hover #1D4ED8)
+
+text: #111827 / #374151, muted #6B7280
+
+success #10B981, warning #F59E0B, danger #EF4444
+
+Shared components: Button, Input, Card, Badge (status), Table, Toast.
+
+Include focus rings (focus:shadow-[0_0_0_3px_rgba(37,99,235,.25)]) and hover states.
+
+3) Marketing pages
+
+Navbar: logo “DialFlow.ai”, links: Pricing, Docs (placeholder), Sign in, CTA “Start free trial”.
+
+Hero:
+
+H1: “AI-powered calling that books your meetings.”
+
+Sub: “Upload leads, run campaigns, auto-SMS booking links. Free trial.”
+
+Buttons: “Start free trial” → /auth, “See live demo” → /auth (for now).
+
+Pricing: single card showing free trial note; payments “coming soon”.
+
+4) Auth screens (Supabase)
+
+/auth with tabs Sign in / Create account using Supabase JS:
+
+Email + password (and optional magic link toggle).
+
+On success → create session → redirect to /app/overview.
+
+Show basic error toasts.
+
+5) App layout (left nav + top bar)
+
+Left nav items: Overview, Leads, Campaigns, Results, Calendar, Settings.
+
+Top bar: search placeholder, user menu (email, sign out).
+
+Content container: max-w-7xl mx-auto px-6 py-8.
+
+6) Overview page
+
+KPI cards (call /api/users/me for counts you can compute or stub):
+
+Leads total
+
+Active campaigns
+
+Conversions (disposition=interested)
+
+Active calls (dialing/live)
+
+Two action cards side by side:
+
+Start Campaign → opens create modal → POST /api/campaigns; after create, show Start button → POST /api/campaigns/:id/start.
+
+Upload Leads (CSV) → goes to /app/leads.
+
+“Recent performance” chart (Recharts):
+
+Bar: completed vs failed by day (use /api/campaigns/:id/stats when a campaign is selected; else aggregate).
+
+Calendar card: iframe placeholder reading booking link (if set).
+
+Poll lightweight endpoints every 5s to refresh KPIs.
+
+7) Leads page
+
+Components:
+
+Header actions: Upload CSV, Search input, Tag filter.
+
+Upload flow:
+
+Parse CSV client-side (PapaParse) → POST /api/leads/import.
+
+Show import summary (inserted, normalized, skipped).
+
+Table:
+
+Columns: Name, Phone, Notes, Tags, Status (Suppressed?), Actions.
+
+Row actions: Call now (future), Send SMS (modal → POST /api/actions/send-sms), Suppress (POST /api/leads/:id/suppress).
+
+Empty state: illustration + “Upload CSV”.
+
+8) Campaigns page
+
+Create Campaign modal:
+
+Fields: name, agent_preset_id (default from env), system_prompt (textarea, 8k char limit hint), max_concurrency (1–20), window_start, window_end.
+
+POST /api/campaigns.
+
+List campaigns (cards):
+
+Name, status badge (draft/running/paused/completed), created_at.
+
+Buttons: Start, Pause, View.
+
+Campaign detail view (drawer or route /app/campaigns/[id]):
+
+Tabs: Settings | Queue | Live | History | Stats
+
+Settings: editable fields + Save.
+
+Queue: list of call_jobs pending/scheduled (GET aggregated; add route if needed).
+
+Live: show dialing/live calls (poll every 3s).
+
+History: table of past calls with disposition/outcome and timestamp.
+
+Stats: use /api/campaigns/:id/stats with:
+
+Donut: dispositions (interested/callback/not_interested/voicemail/bad_number)
+
+Line/Bar: calls per hour/day
+
+Metric chips: Answer rate, Avg call length.
+
+9) Results page
+
+Aggregated view across campaigns (reuse stats component).
+
+Filters: date range, campaign select.
+
+10) Calendar page
+
+Booking link input (GET/POST /api/users/booking-link).
+
+Preview iframe if link set; show hint text if not set.
+
+11) Settings page
+
+Profile (email, timezone).
+
+Allocate Twilio Number button → POST /api/numbers/allocate and show result.
+
+Free trial banner (“Payments coming soon; all features enabled.”).
+
+12) API integration details
+
+Create a small api client wrapper that attaches the Supabase JWT to requests.
+
+Handle 401 by redirecting to /auth.
+
+Show toasts for success/failure on all mutations.
+
+13) Dispatcher tick safeguard
+
+When user is on /app/overview or /app/campaigns/[id], fire a background call to POST /api/jobs/tick every 10s (ignore errors). This supplements the in-process loop on Replit.
+
+14) QA checklist (must pass)
+
+Sign up / sign in / sign out with Supabase.
+
+Upload CSV → leads appear with normalized E.164 phones.
+
+Create campaign → Start → jobs created → Live tab shows activity (use test numbers or stub if needed).
+
+Actions:
+
+Send SMS from row action and from agent tool flow.
+
+Suppress a lead → dispatcher skips it.
+
+Schedule callback → job appears as scheduled.
+
+Results and Overview KPIs update within 5–10s polling.
+
+Calendar link saved and embedded.
+
+Light theme applied consistently; no references to Clerk/Payoneer remain.
+
+Stop after completing this phase and report: pages implemented, routes wired, any missing API fields you need added, and screenshots of Overview, Leads, Campaigns (list + detail), Results, Calendar, Settings.
+
+ChatGPT can make mistakes. Check important info.

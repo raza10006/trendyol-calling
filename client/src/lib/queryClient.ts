@@ -1,4 +1,5 @@
 import { QueryClient, QueryFunction } from "@tanstack/react-query";
+import { getAuthHeaders } from './auth';
 
 async function throwIfResNotOk(res: Response) {
   if (!res.ok) {
@@ -12,18 +13,32 @@ export async function apiRequest(
   url: string,
   data?: unknown | undefined,
 ): Promise<Response> {
-  const res = await fetch(url, {
-    method,
-    headers: {
-      ...(data ? { "Content-Type": "application/json" } : {}),
-      "x-user-id": "user_123"
-    },
-    body: data ? JSON.stringify(data) : undefined,
-    credentials: "include",
-  });
+  try {
+    const authHeaders = await getAuthHeaders();
+    
+    const res = await fetch(url, {
+      method,
+      headers: {
+        ...authHeaders,
+        ...(data ? { "Content-Type": "application/json" } : {}),
+      },
+      body: data ? JSON.stringify(data) : undefined,
+      credentials: "include",
+    });
 
-  await throwIfResNotOk(res);
-  return res;
+    if (res.status === 401) {
+      window.location.href = '/auth';
+      throw new Error('Unauthorized');
+    }
+
+    await throwIfResNotOk(res);
+    return res;
+  } catch (error) {
+    if (error instanceof Error && error.message === 'No active session') {
+      window.location.href = '/auth';
+    }
+    throw error;
+  }
 }
 
 type UnauthorizedBehavior = "returnNull" | "throw";
@@ -32,19 +47,33 @@ export const getQueryFn: <T>(options: {
 }) => QueryFunction<T> =
   ({ on401: unauthorizedBehavior }) =>
   async ({ queryKey }) => {
-    const res = await fetch(queryKey.join("/") as string, {
-      credentials: "include",
-      headers: {
-        "x-user-id": "user_123"
+    try {
+      const authHeaders = await getAuthHeaders();
+      
+      const res = await fetch(queryKey.join("/") as string, {
+        credentials: "include",
+        headers: authHeaders
+      });
+
+      if (res.status === 401) {
+        if (unauthorizedBehavior === "returnNull") {
+          return null;
+        }
+        window.location.href = '/auth';
+        throw new Error('Unauthorized');
       }
-    });
 
-    if (unauthorizedBehavior === "returnNull" && res.status === 401) {
-      return null;
+      await throwIfResNotOk(res);
+      return await res.json();
+    } catch (error) {
+      if (error instanceof Error && error.message === 'No active session') {
+        if (unauthorizedBehavior === "returnNull") {
+          return null;
+        }
+        window.location.href = '/auth';
+      }
+      throw error;
     }
-
-    await throwIfResNotOk(res);
-    return await res.json();
   };
 
 export const queryClient = new QueryClient({

@@ -1,24 +1,26 @@
 import { apiRequest } from "./queryClient";
 
 export const api = {
-  // Auth
-  getOrCreateUser: (email: string) => 
-    apiRequest("POST", "/api/auth/user", { email }),
+  // Users  
+  getUser: () => 
+    apiRequest("GET", "/api/users/me"),
 
-  // Billing
-  createCheckoutSession: () => 
-    apiRequest("POST", "/api/billing/create-checkout-session"),
+  updateBookingLink: (booking_link: string) => 
+    apiRequest("POST", "/api/users/booking-link", { booking_link }),
 
   // Numbers
   allocateNumber: () => 
     apiRequest("POST", "/api/numbers/allocate"),
 
   // Leads
-  getLeads: (page = 1, limit = 50) => 
-    apiRequest("GET", `/api/leads?page=${page}&limit=${limit}`),
+  getLeads: (page = 1, limit = 50, search?: string) => 
+    apiRequest("GET", `/api/leads?page=${page}&limit=${limit}${search ? `&search=${encodeURIComponent(search)}` : ''}`),
   
   importLeads: (leads: any[]) => 
     apiRequest("POST", "/api/leads/import", { leads }),
+
+  suppressLead: (id: string) => 
+    apiRequest("POST", `/api/leads/${id}/suppress`),
 
   // Campaigns
   getCampaigns: () => 
@@ -37,16 +39,12 @@ export const api = {
     apiRequest("GET", `/api/campaigns/${id}/stats`),
 
   // Actions
-  sendSMS: (leadId: string, body: string) => 
-    apiRequest("POST", "/api/actions/send-sms", { leadId, body }),
+  sendSMS: (leadId?: string, phone?: string, body?: string) => 
+    apiRequest("POST", "/api/actions/send-sms", { leadId, phone, body }),
   
   markDisposition: (jobId: string, disposition: string, notes?: string) => 
     apiRequest("POST", "/api/actions/mark-disposition", { jobId, disposition, notes }),
   
-  scheduleCallback: (leadId: string, isoDatetime: string) => 
-    apiRequest("POST", "/api/actions/schedule-callback", { leadId, isoDatetime }),
-
-  // User stats
-  getUserStats: () => 
-    apiRequest("GET", "/api/user/stats"),
+  scheduleCallback: (leadId?: string, jobId?: string, isoDatetime?: string) => 
+    apiRequest("POST", "/api/actions/schedule-callback", { leadId, jobId, isoDatetime }),
 };
