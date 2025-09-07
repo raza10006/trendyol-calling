@@ -1,32 +1,9 @@
 import express, { type Request, Response, NextFunction } from "express";
 import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
+import { dispatcher } from "./dispatcher";
 
-// Simple job scheduler
-let isProcessingJobs = false;
-
-async function processJobs() {
-  if (isProcessingJobs) return;
-  isProcessingJobs = true;
-  
-  try {
-    // Call the internal job tick endpoint
-    await fetch("http://localhost:5000/api/jobs/tick", {
-      method: "POST",
-      headers: {
-        "x-admin-secret": process.env.ADMIN_SECRET || "dev-secret",
-        "Content-Type": "application/json"
-      }
-    });
-  } catch (error) {
-    console.error("Job processing error:", error);
-  } finally {
-    isProcessingJobs = false;
-  }
-}
-
-// Process jobs every 5 seconds (disabled for now to stop spam)
-// const jobInterval = setInterval(processJobs, 5000);
+// Dispatcher starts automatically
 
 const app = express();
 app.use(express.json());
@@ -93,5 +70,6 @@ app.use((req, res, next) => {
     reusePort: true,
   }, () => {
     log(`serving on port ${port}`);
+    log(`Call dispatcher initialized and running`);
   });
 })();
