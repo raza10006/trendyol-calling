@@ -1,0 +1,168 @@
+Here’s a no-nonsense, senior-engineer Replit prompt to turn the app from “demo UI” into a working end-to-end system with real CSV import + Batch Call that actually dials, updates status, and shows results. Paste this to Replit.
+
+⸻
+
+Replit — HARDEN & COMPLETE E2E: CSV Import + Batch Call + Live Results (DialFlow.ai)
+
+We’re no longer demoing. Make the product fully functional. Implement the items below in order, then pause with a summary, diffs, and screenshots. Fail fast with clear errors. Add logs.
+
+0) Ground rules
+	•	Stack stays: Supabase Auth + DB, Express API, Next.js client, Twilio, ElevenLabs agent, FREE_TRIAL_MODE=true (no billing).
+	•	Do not regress existing endpoints. If you need to alter a contract, create a new route and deprecate the old one with TODOs.
+
+⸻
+
+A. BACKEND — CSV Import, Batch Call, Robust Dispatcher
+
+A1) CSV Import API (multipart)
+
+Implement file upload (CSV) with proper parsing, dedupe, and validation.
+	•	Add middleware: multer (or busboy) for multipart/form-data.
+	•	POST /api/leads/import-file
+	•	Accept .csv (headers can be name, phone, notes, tags—case-insensitive).
+	•	Normalize phone to E.164; drop invalid rows; trim whitespace.
+	•	Dedupe by (user_id, phone); upsert (update name/notes if provided).
+	•	Return JSON:
+
+{
+  "inserted": 123,
+  "updated": 17,
+  "skipped_invalid": 4,
+  "skipped_duplicates": 21,
+  "sample": [{ "name":"…","phone":"+1…","notes":"…" }]
+}
+
+
+	•	RLS respected (scope to req.userId).
+
+	•	Keep existing POST /api/leads/import (JSON rows). Both should call a shared validator.
+
+A2) Import & Call in one step
+	•	POST /api/campaigns/import-and-start (multipart)
+	•	Body parts:
+	•	file: CSV
+	•	name (required)
+	•	agent_preset_id?
+	•	system_prompt?
+	•	max_concurrency (1–20, default 5)
+	•	window_start (HH:MM)
+	•	window_end (HH:MM)
+	•	Steps:
+	1.	Parse + import leads (reuse A1).
+	2.	Create campaign.
+	3.	Materialize jobs: create call_jobs (pending) for all non-suppressed leads for this user.
+	4.	Set status='running'.
+	5.	Return { campaignId, jobsCreated, importSummary }.
+
+A3) Dispatcher hardening
+	•	Ensure dispatcher really dials:
+	•	Query active calls using calls where ended_at IS NULL or latest outcome not terminal.
+	•	Enforce global < MAX_CONCURRENCY and per-campaign < campaign.max_concurrency.
+	•	Only pick jobs when campaign.status='running' and within calling window (window_start ≤ now < window_end) in server TZ for MVP.
+	•	Start call via ElevenLabs (keep existing path):
+	•	Pass metadata = { userId, campaignId, leadId, jobId }.
+	•	If the ElevenLabs start-call API returns a Twilio SID or provider session id, store it immediately.
+	•	State transitions:
+	•	pending → (start) → dialing
+	•	Twilio webhook maps to outcome (answered|busy|no-answer|voicemail|failed) and sets started_at/ended_at + recording_url if provided.
+	•	On ElevenLabs session.ended, if no disposition yet and outcome is terminal, default to not_interested unless voicemail.
+	•	Retry/backoff: 30s → 2m → 5m (max 3 attempts), then failed with last_error.
+
+A4) Diagnostics & admin endpoints
+	•	GET /api/admin/metrics (auth required; owner scope only) returning:
+
+{
+  "dispatcher": { "tickActive": true, "lastTickAt": "...", "activeCalls": 3 },
+  "campaigns": { "running": 1, "paused": 2 },
+  "jobs": { "pending": 120, "dialing": 4, "live": 1, "completed": 318, "failed": 7 },
+  "twilioConfigured": true,
+  "elevenLabsConfigured": true
+}
+
+
+	•	Add server-side debug logs (console.info/warn/error) with jobId, leadId, campaignId.
+
+⸻
+
+B. FRONTEND — CSV Upload, Import & Call, Live Monitor
+
+B1) Leads page: Upload CSV (import-only)
+	•	Button “Upload CSV” → modal with drag-n-drop → POST /api/leads/import-file.
+	•	Show results: counts + sample rows + dedupe/invalid summary.
+	•	Refresh leads table after success; toast.
+
+B2) Campaigns page: Import & Call
+	•	Add button “Import & Call”:
+	•	Modal with fields: Campaign Name (required), Agent (preset id optional), System Prompt (textarea), Max Concurrency (1–20), Window (start/end pickers), CSV picker.
+	•	Submit → POST /api/campaigns/import-and-start.
+	•	On success, navigate to campaign detail /app/campaigns/[id] and auto-open Live tab.
+
+B3) Campaign detail: Live monitor
+	•	Tabs: Queue | Live | History | Stats | Settings (if not already).
+	•	Queue: list next 50 pending/scheduled jobs (add GET /api/campaigns/:id/queue if needed).
+	•	Live: show dialing/live calls with:
+	•	Lead name/phone, status badge (dialing/live), elapsed timer.
+	•	Poll /api/campaigns/:id/stats + /api/campaigns/:id/live every 3s (add endpoint if needed).
+	•	History: table of completed calls with outcome, disposition, started, ended, duration, “View transcript” (expandable).
+	•	Stats: donut (dispositions), bar (completed vs failed by day), line (calls per hour).
+	•	Show toasts on backend errors; never crash UI on missing dates (use safe date helpers).
+
+B4) Overview KPIs wired to real data
+	•	Leads total (count query).
+	•	Active campaigns (status=running).
+	•	Conversions (# calls with disposition=interested last 7d).
+	•	Active calls (dialing+live).
+
+B5) Calendar embed + Settings
+	•	/app/calendar: Booking link input + iframe preview.
+	•	/app/settings:
+	•	Show Twilio number (or “Allocate number” button → POST /api/numbers/allocate).
+	•	Free Trial badge.
+	•	(Keep Subscription dummy if implemented.)
+
+⸻
+
+C. WEBHOOKS — correctness checks
+	•	Twilio → /api/webhooks/twilio-status:
+	•	Verify X-Twilio-Signature.
+	•	Robust mapping of Twilio CallStatus to our outcomes.
+	•	If we ever receive a webhook without metadata: resolve by To/From and most-recent dialing job for that user; log a warning.
+	•	ElevenLabs → /api/webhooks/agent-events:
+	•	Process tool.invocation for send_sms, mark_disposition, schedule_callback.
+	•	Always trust our original metadata to update the right records.
+	•	On transcript.final or session.ended, persist transcript.
+
+⸻
+
+D. BUG FIXES / HARDENING
+	•	Date parsing: use safe helpers everywhere (no raw new Date(x) on undefined).
+	•	E.164 enforcement: normalize before inserting or dialing; reject if impossible.
+	•	RLS: confirm all selects include user_id = req.userId.
+	•	Empty states: friendly copy + CTA on Leads/Campaigns/Results.
+	•	Error UX: standardized toast component for API failures.
+	•	Polling guard: abort/pause polling when tab not visible to reduce load.
+	•	Dispatcher tick safeguard: keep /api/jobs/tick ping every 10s when viewing Overview/Campaign pages (ignore failures).
+
+⸻
+
+E. TESTS / MANUAL VERIFICATION (must pass)
+	1.	Import-only: upload CSV → see counts and leads in table; deduping works; invalid phones skipped.
+	2.	Import & Call: modal → pick CSV + name → campaign created → jobs materialized → campaign running.
+	3.	Dialing: dispatcher respects MAX_CONCURRENCY=20 and per-campaign caps; live tab shows activity.
+	4.	Webhooks: simulate Twilio status → outcomes update; ElevenLabs events → transcript saved and tool calls routed (send SMS executed).
+	5.	Suppression: mark a lead suppressed → dispatcher skips it.
+	6.	Stats: reflect completed/failed/dispositions after calls.
+	7.	Diagnostics: /api/admin/metrics shows sane numbers.
+	8.	No crashes: no “Invalid time value”, no unhandled promise rejections.
+
+⸻
+
+F. CONFIG you may need (ask if missing)
+	•	SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY
+	•	TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_MESSAGING_SERVICE_SID (or phone SID)
+	•	ELEVENLABS_API_KEY, ELEVENLABS_AGENT_ID
+	•	App URLs for webhooks:
+	•	Twilio Voice status → https://<replit>/api/webhooks/twilio-status
+	•	ElevenLabs events → https://<replit>/api/webhooks/agent-events
+
+Stop after implementing A1–A3 + B1–B3, show screenshots (Leads import result, Import & Call modal, Live tab showing dialing), and paste sample API responses. Then proceed with the rest.

@@ -25,6 +25,11 @@ class CallDispatcher {
     }, 3000);
   }
 
+  // Process jobs manually (for batch operations)
+  async processJobs(): Promise<void> {
+    await this.tick();
+  }
+
   stop() {
     if (!this.isRunning) return;
     

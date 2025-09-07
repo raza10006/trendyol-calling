@@ -257,6 +257,17 @@ class MemoryStorage implements IStorage {
     return newJob;
   }
 
+  async createCallJobs(jobs: InsertCallJob[]): Promise<CallJob[]> {
+    const newJobs = jobs.map(job => ({
+      ...job,
+      id: crypto.randomUUID(),
+      createdAt: new Date(),
+      updatedAt: new Date()
+    }));
+    this.callJobsList.push(...newJobs);
+    return newJobs;
+  }
+
   async updateCallJob(id: string, updates: Partial<InsertCallJob>): Promise<CallJob | undefined> {
     const jobIndex = this.callJobsList.findIndex(j => j.id === id);
     if (jobIndex >= 0) {
@@ -300,6 +311,10 @@ class MemoryStorage implements IStorage {
   async addSuppression(suppression: InsertSuppression): Promise<Suppression> {
     this.suppressionList.push(suppression);
     return suppression;
+  }
+
+  async createSuppression(suppression: InsertSuppression): Promise<Suppression> {
+    return this.addSuppression(suppression);
   }
 
   async getCampaignStats(campaignId: string): Promise<any> {
