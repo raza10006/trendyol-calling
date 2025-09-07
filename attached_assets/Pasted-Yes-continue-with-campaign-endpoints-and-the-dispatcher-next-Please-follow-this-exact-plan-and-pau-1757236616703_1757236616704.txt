@@ -1,0 +1,158 @@
+Yes, continue with campaign endpoints and the dispatcher next. Please follow this exact plan and pause after each phase with a short summary + diffs.
+
+Milestone 2 — Campaigns, Actions, Webhooks, Dispatcher
+1) Campaign APIs
+
+Implement these (all Supabase-Auth protected):
+
+POST /api/campaigns
+
+body: { name, agent_preset_id?, system_prompt?, max_concurrency=5, window_start='09:00', window_end='18:00' }
+
+create row scoped to user_id, return campaign.
+
+POST /api/campaigns/:id/start
+
+set status='running' if owner matches and there’s at least 1 pending job or leads exist.
+
+If there are no call_jobs yet, create 1 pending job per non-suppressed lead for this user (lazy materialization).
+
+POST /api/campaigns/:id/pause
+
+set status='paused'.
+
+GET /api/campaigns
+
+list campaigns for user (name, status, created_at, last_run, totals).
+
+GET /api/campaigns/:id/stats
+
+return: { totalJobs, queued, dialing, live, completed, failed, dispositions: { interested, callback, not_interested, voicemail, bad_number }, answers, voicemails, avgCallSeconds }.
+
+Validation: enforce max_concurrency 1–20; window_start < window_end; sanitize system_prompt length (<= 8k chars).
+
+2) Actions APIs (used by agent tools + UI)
+
+POST /api/actions/send-sms
+
+body: { leadId? , phone? , body } (resolve phone by lead if needed), send via Twilio (use Messaging Service if provided), persist an activity log.
+
+POST /api/actions/mark-disposition
+
+body: { jobId, disposition, notes? } → update calls.disposition and set call_jobs.status='completed' if applicable.
+
+POST /api/actions/schedule-callback
+
+body: { leadId|jobId, isoDatetime } → create call_jobs row with status='scheduled' for that lead/campaign.
+
+3) Webhooks
+
+POST /api/webhooks/twilio-status
+
+Verify X-Twilio-Signature.
+
+Update calls record: outcome, started_at, ended_at, recording_url (if provided).
+
+If carrier marks voicemail, set outcome voicemail (keep AMD notes for later).
+
+POST /api/webhooks/agent-events (from ElevenLabs)
+
+Accept eventType values like: session.started, transcript.partial, transcript.final, tool.invocation, session.ended.
+
+Always include and trust our own metadata we passed at call start: { userId, campaignId, leadId, jobId }.
+
+On transcript.final or end, upsert calls.transcript_text.
+
+On tool.invocation, route to the corresponding Actions endpoint (send_sms / mark_disposition / schedule_callback).
+
+On session end without disposition, default to not_interested unless outcome indicates voicemail, failed, etc.
+
+Log webhook deliveries (status + error) to a simple webhook_logs table or console for now.
+
+4) Dispatcher (Dial Orchestration)
+
+Create a singleton in-process loop (and keep /api/jobs/tick fallback):
+
+Loop cadence: every 2–3s; mutex so ticks don’t overlap.
+
+Caps:
+
+Global active calls < MAX_CONCURRENCY (env, default 20).
+
+Per-campaign active calls < campaign.max_concurrency.
+
+Eligibility:
+
+campaign status='running'
+
+within local calling window (window_start–window_end relative to user tz; for MVP apply server tz)
+
+call_jobs.status in ('pending','scheduled' and scheduled_at <= now)
+
+lead not suppressed
+
+Start call flow:
+
+Build to = lead.phone, from = users_app.twilio_phone (if absent, fail fast with clear msg).
+
+Call ElevenLabs Start Call (use our existing preset):
+
+pass agent_id = campaign.agent_preset_id || ELEVENLABS_AGENT_ID
+
+pass metadata = { userId, campaignId, leadId, jobId }
+
+Create calls row with provider_session_id (and twilio_call_sid if we receive it).
+
+Set job → dialing, then live when first “answered/ringing” event appears (optional).
+
+Retry/Backoff:
+
+On start error: attempts += 1, last_error, if attempts < 3 set pending with exponential backoff (e.g., +30s, +2m), else failed.
+
+Stop conditions: campaign paused/completed, or no eligible jobs.
+
+5) Frontend wiring (can be in Milestone 3 if you prefer)
+
+Switch auth to Supabase Auth (signup/login/logout UI).
+
+Replace “Pricing/Start free trial” hero CTAs to route to signup.
+
+Pages (all gated after login): Overview, Leads, Campaigns, Results, Calendar, Settings.
+
+Leads: CSV upload → /api/leads/import, list, suppress action.
+
+Campaigns: Create, Start/Pause, inline stats; “Materialize jobs” on start if needed.
+
+Overview/Results: show stats from /api/campaigns/:id/stats; basic charts.
+
+Calendar: booking link input + iframe embed.
+
+Settings: show user profile, Allocate Twilio Number button.
+
+Apply DialFlow.ai branding + light theme from earlier (colors, components).
+
+6) Security & Compliance
+
+Verify Supabase JWT on all protected routes.
+
+Twilio webhook signature check.
+
+Normalize all phones to E.164 on import and before dialing.
+
+Respect suppression list and calling window.
+
+Add basic rate limits to mutating endpoints.
+
+7) Test Plan (for this milestone)
+
+Create campaign → start → jobs created for unsuppressed leads.
+
+Dispatcher launches calls but obeys global/per-campaign caps.
+
+Simulate (or live) webhook events: outcomes update; transcripts stored.
+
+Agent tool calls hit our Actions endpoints (SMS sent, callbacks scheduled, dispositions marked).
+
+Pause campaign; dispatcher stops taking new jobs.
+
+Results/stats reflect live data.

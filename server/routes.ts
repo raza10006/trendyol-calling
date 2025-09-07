@@ -290,72 +290,242 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Campaigns endpoints
   app.get("/api/campaigns", requireAuth, requireActiveSubscription, async (req, res) => {
     try {
-      const campaigns = await storage.getCampaigns(req.userId);
-      res.json(campaigns);
+      const { data: campaigns, error } = await supabaseAdmin
+        .from('campaigns')
+        .select('*')
+        .eq('user_id', req.userId)
+        .order('created_at', { ascending: false });
+
+      if (error) {
+        throw error;
+      }
+
+      res.json(campaigns || []);
     } catch (error) {
+      console.error('Get campaigns error:', error);
       res.status(500).json({ message: "Failed to fetch campaigns" });
     }
   });
 
   app.post("/api/campaigns", requireAuth, requireActiveSubscription, async (req, res) => {
     try {
-      const campaignData = insertCampaignSchema.parse({
-        ...req.body,
-        userId: req.userId
-      });
+      const { name, agent_preset_id, system_prompt, max_concurrency = 5, window_start = '09:00', window_end = '18:00' } = req.body;
 
-      const campaign = await storage.createCampaign(campaignData);
+      // Validation
+      if (!name || name.trim().length === 0) {
+        return res.status(400).json({ message: "Campaign name is required" });
+      }
+
+      if (max_concurrency < 1 || max_concurrency > 20) {
+        return res.status(400).json({ message: "Max concurrency must be between 1 and 20" });
+      }
+
+      if (window_start >= window_end) {
+        return res.status(400).json({ message: "Window start must be before window end" });
+      }
+
+      if (system_prompt && system_prompt.length > 8000) {
+        return res.status(400).json({ message: "System prompt must be 8000 characters or less" });
+      }
+
+      const campaignData = {
+        user_id: req.userId,
+        name: name.trim(),
+        agent_preset_id: agent_preset_id || null,
+        system_prompt: system_prompt || null,
+        max_concurrency,
+        window_start,
+        window_end,
+        status: 'draft'
+      };
+
+      const { data: campaign, error } = await supabaseAdmin
+        .from('campaigns')
+        .insert(campaignData)
+        .select()
+        .single();
+
+      if (error) {
+        throw error;
+      }
+
       res.json(campaign);
     } catch (error) {
-      if (error instanceof z.ZodError) {
-        return res.status(400).json({ message: "Invalid campaign data", errors: error.errors });
-      }
+      console.error('Create campaign error:', error);
       res.status(500).json({ message: "Failed to create campaign" });
     }
   });
 
   app.post("/api/campaigns/:id/start", requireAuth, requireActiveSubscription, async (req, res) => {
     try {
-      const campaign = await storage.updateCampaign(req.params.id, req.userId, {
-        status: "running"
-      });
-      
-      if (!campaign) {
+      const { id } = req.params;
+
+      // Verify campaign ownership
+      const { data: campaign, error: campaignError } = await supabaseAdmin
+        .from('campaigns')
+        .select('*')
+        .eq('id', id)
+        .eq('user_id', req.userId)
+        .single();
+
+      if (campaignError || !campaign) {
         return res.status(404).json({ message: "Campaign not found" });
       }
 
-      res.json(campaign);
+      // Check if there are jobs or leads to work with
+      const { data: existingJobs } = await supabaseAdmin
+        .from('call_jobs')
+        .select('id')
+        .eq('campaign_id', id)
+        .eq('status', 'pending')
+        .limit(1);
+
+      const { data: leads } = await supabaseAdmin
+        .from('leads')
+        .select('id')
+        .eq('user_id', req.userId)
+        .eq('suppressed', false)
+        .limit(1);
+
+      if (!existingJobs?.length && !leads?.length) {
+        return res.status(400).json({ message: "No leads available for this campaign" });
+      }
+
+      // Lazy job creation - create jobs for all non-suppressed leads if none exist
+      if (!existingJobs?.length && leads?.length) {
+        const { data: allLeads } = await supabaseAdmin
+          .from('leads')
+          .select('id')
+          .eq('user_id', req.userId)
+          .eq('suppressed', false);
+
+        if (allLeads?.length) {
+          const jobs = allLeads.map(lead => ({
+            campaign_id: id,
+            lead_id: lead.id,
+            status: 'pending'
+          }));
+
+          const { error: jobsError } = await supabaseAdmin
+            .from('call_jobs')
+            .insert(jobs);
+
+          if (jobsError) {
+            console.error('Error creating jobs:', jobsError);
+            return res.status(500).json({ message: "Failed to create campaign jobs" });
+          }
+        }
+      }
+
+      // Update campaign status to running
+      const { data: updatedCampaign, error: updateError } = await supabaseAdmin
+        .from('campaigns')
+        .update({ status: 'running' })
+        .eq('id', id)
+        .eq('user_id', req.userId)
+        .select()
+        .single();
+
+      if (updateError) {
+        throw updateError;
+      }
+
+      res.json(updatedCampaign);
     } catch (error) {
+      console.error('Start campaign error:', error);
       res.status(500).json({ message: "Failed to start campaign" });
     }
   });
 
   app.post("/api/campaigns/:id/pause", requireAuth, requireActiveSubscription, async (req, res) => {
     try {
-      const campaign = await storage.updateCampaign(req.params.id, req.userId, {
-        status: "paused"
-      });
-      
-      if (!campaign) {
+      const { id } = req.params;
+
+      const { data: campaign, error } = await supabaseAdmin
+        .from('campaigns')
+        .update({ status: 'paused' })
+        .eq('id', id)
+        .eq('user_id', req.userId)
+        .select()
+        .single();
+
+      if (error || !campaign) {
         return res.status(404).json({ message: "Campaign not found" });
       }
 
       res.json(campaign);
     } catch (error) {
+      console.error('Pause campaign error:', error);
       res.status(500).json({ message: "Failed to pause campaign" });
     }
   });
 
   app.get("/api/campaigns/:id/stats", requireAuth, requireActiveSubscription, async (req, res) => {
     try {
-      const campaign = await storage.getCampaignById(req.params.id, req.userId);
-      if (!campaign) {
+      const { id } = req.params;
+
+      // Verify campaign ownership
+      const { data: campaign, error: campaignError } = await supabaseAdmin
+        .from('campaigns')
+        .select('*')
+        .eq('id', id)
+        .eq('user_id', req.userId)
+        .single();
+
+      if (campaignError || !campaign) {
         return res.status(404).json({ message: "Campaign not found" });
       }
 
-      const stats = await storage.getCampaignStats(req.params.id);
-      res.json(stats);
+      // Get job counts
+      const { data: jobs } = await supabaseAdmin
+        .from('call_jobs')
+        .select('status')
+        .eq('campaign_id', id);
+
+      // Get call outcomes and dispositions
+      const { data: calls } = await supabaseAdmin
+        .from('calls')
+        .select('outcome, disposition, started_at, ended_at')
+        .in('job_id', jobs?.map(j => j.id) || []);
+
+      const jobCounts = {
+        totalJobs: jobs?.length || 0,
+        queued: jobs?.filter(j => j.status === 'pending').length || 0,
+        dialing: jobs?.filter(j => j.status === 'dialing').length || 0,
+        live: jobs?.filter(j => j.status === 'live').length || 0,
+        completed: jobs?.filter(j => j.status === 'completed').length || 0,
+        failed: jobs?.filter(j => j.status === 'failed').length || 0
+      };
+
+      const dispositions = {
+        interested: calls?.filter(c => c.disposition === 'interested').length || 0,
+        callback: calls?.filter(c => c.disposition === 'callback').length || 0,
+        not_interested: calls?.filter(c => c.disposition === 'not_interested').length || 0,
+        voicemail: calls?.filter(c => c.disposition === 'voicemail').length || 0,
+        bad_number: calls?.filter(c => c.disposition === 'bad_number').length || 0
+      };
+
+      const answers = calls?.filter(c => c.outcome === 'answered').length || 0;
+      const voicemails = calls?.filter(c => c.outcome === 'voicemail').length || 0;
+
+      // Calculate average call duration
+      const completedCalls = calls?.filter(c => c.started_at && c.ended_at) || [];
+      const totalSeconds = completedCalls.reduce((sum, call) => {
+        const start = new Date(call.started_at!);
+        const end = new Date(call.ended_at!);
+        return sum + (end.getTime() - start.getTime()) / 1000;
+      }, 0);
+      const avgCallSeconds = completedCalls.length > 0 ? Math.round(totalSeconds / completedCalls.length) : 0;
+
+      res.json({
+        ...jobCounts,
+        dispositions,
+        answers,
+        voicemails,
+        avgCallSeconds
+      });
     } catch (error) {
+      console.error('Get campaign stats error:', error);
       res.status(500).json({ message: "Failed to fetch campaign stats" });
     }
   });
