@@ -99,7 +99,7 @@ class MemoryStorage implements IStorage {
       isActiveSubscriber: true,
       bookingLink: null,
       twilioPhone: null,
-      createdAt: new Date()
+      createdAt: new Date('2025-01-01T00:00:00.000Z')
     }
   ];
   
@@ -112,7 +112,7 @@ class MemoryStorage implements IStorage {
       notes: 'Interested in real estate',
       tags: ['Hot Lead'],
       suppressed: false,
-      createdAt: new Date()
+      createdAt: new Date('2025-01-01T00:00:00.000Z')
     },
     {
       id: 'lead_2', 
@@ -122,7 +122,7 @@ class MemoryStorage implements IStorage {
       notes: 'Solar energy prospect',
       tags: ['Follow Up'],
       suppressed: false,
-      createdAt: new Date()
+      createdAt: new Date('2025-01-02T00:00:00.000Z')
     }
   ];
   
@@ -137,7 +137,7 @@ class MemoryStorage implements IStorage {
       windowStart: '09:00',
       windowEnd: '18:00',
       status: 'running',
-      createdAt: new Date()
+      createdAt: new Date('2025-01-01T12:00:00.000Z')
     }
   ];
   

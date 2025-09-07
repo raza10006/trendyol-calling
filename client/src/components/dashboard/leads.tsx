@@ -175,7 +175,7 @@ export default function Leads() {
       notes: lead.notes || '',
       tags: Array.isArray(lead.tags) ? lead.tags.join(', ') : '',
       suppressed: lead.suppressed ? 'Yes' : 'No',
-      created: lead.createdAt ? new Date(lead.createdAt).toLocaleDateString() : ''
+      created: lead.createdAt || ''
     }));
 
     const csv = Papa.unparse(csvData);
@@ -362,7 +362,7 @@ export default function Leads() {
                   </Badge>
                 </TableCell>
                 <TableCell className="text-muted-foreground">
-                  {new Date(lead.createdAt!).toLocaleDateString()}
+                  {lead.createdAt || '—'}
                 </TableCell>
                 <TableCell>
                   <Button 

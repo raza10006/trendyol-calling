@@ -13,6 +13,7 @@ import {
   Calendar,
   Filter
 } from 'lucide-react';
+import { ago } from '@/lib/date';
 
 export default function ResultsPage() {
   const [selectedCampaign, setSelectedCampaign] = useState<string>('all');
@@ -257,7 +258,7 @@ export default function ResultsPage() {
                       <Badge className="mr-2" variant={campaign.status === 'running' ? 'default' : 'secondary'}>
                         {campaign.status}
                       </Badge>
-                      Created {new Date(campaign.created_at).toLocaleDateString()}
+                      Created {ago(campaign.created_at)}
                     </div>
                   </div>
                 </div>

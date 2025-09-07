@@ -25,7 +25,7 @@ import {
   BarChart3,
   Settings
 } from 'lucide-react';
-import { formatDistanceToNow } from 'date-fns';
+import { ago } from '@/lib/date';
 
 export default function CampaignsPage() {
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
@@ -319,7 +319,7 @@ export default function CampaignsPage() {
               </div>
 
               <div className="text-xs text-gray-500">
-                Created {formatDistanceToNow(new Date(campaign.created_at), { addSuffix: true })}
+                Created {ago(campaign.created_at)}
               </div>
 
               <div className="flex items-center space-x-2">
