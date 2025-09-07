@@ -1,0 +1,169 @@
+Replit, continue development with these changes:
+
+0) Auth & Billing Scope Changes
+
+Remove Clerk entirely. We will use Supabase Auth (email/password, magic link) for login.
+
+Defer Payoneer integration. No payments for now. App runs in free trial mode with full access.
+
+Keep Twilio + ElevenLabs integrations as specified.
+
+1) Environment Variables (update)
+
+Create/refresh .env.example and use Replit Secrets:
+
+APP_BASE_URL=https://<replit-app-url>
+API_BASE_URL=https://<replit-app-url>/api
+MAX_CONCURRENCY=20
+
+# Supabase (Auth + DB)
+SUPABASE_URL=https://<project-ref>.supabase.co
+SUPABASE_ANON_KEY=...
+SUPABASE_SERVICE_ROLE_KEY=...
+
+# Twilio (calls + SMS)
+TWILIO_ACCOUNT_SID=...
+TWILIO_AUTH_TOKEN=...
+TWILIO_MESSAGING_SERVICE_SID=...   # or use a phone SID
+
+# ElevenLabs
+ELEVENLABS_API_KEY=...
+ELEVENLABS_AGENT_ID=...
+
+
+Remove CLERK_PUBLISHABLE_KEY and CLERK_SECRET_KEY.
+Remove all PAYONEER_* envs for now.
+
+2) Auth Implementation (Supabase)
+
+Frontend (apps/web): add Supabase client and UI for sign up / sign in / sign out (email+password or magic link). Persist session and send it with API requests (via Authorization: Bearer <access_token>).
+
+Backend (apps/api): add middleware that verifies Supabase JWT and sets req.userId, req.userEmail.
+
+On first authenticated request, upsert a row in users_app.
+
+3) Database (unchanged schema, minor tweak)
+
+Keep the existing tables (users_app, leads, campaigns, call_jobs, calls, suppression).
+
+Temporarily set all new users to plan='free' and treat them as active (see gating below).
+
+4) Remove Billing Gating (temporary)
+
+Remove or bypass checks for is_active_subscriber.
+
+Add a simple feature flag: FREE_TRIAL_MODE=true (hardcoded or via env).
+
+If FREE_TRIAL_MODE, allow all features.
+
+Leave TODO comments where Payoneer checks will be reintroduced later.
+
+5) API Endpoints (keep building)
+
+Keep/endpoints from the PRD, minus billing:
+
+/api/healthz (200 ok)
+
+Users
+
+GET /api/users/me → returns user profile, plan, booking_link, twilio_phone
+
+POST /api/users/booking-link → save Calendly URL
+
+POST /api/numbers/allocate → buy/assign a Twilio number (or stub if number already exists)
+
+Leads
+
+POST /api/leads/import → CSV rows, E.164 normalization
+
+GET /api/leads
+
+POST /api/leads/:id/suppress
+
+Campaigns
+
+POST /api/campaigns
+
+POST /api/campaigns/:id/start
+
+POST /api/campaigns/:id/pause
+
+GET /api/campaigns/:id/stats
+
+Actions (used by the agent)
+
+POST /api/actions/send-sms
+
+POST /api/actions/mark-disposition
+
+POST /api/actions/schedule-callback
+
+Webhooks
+
+POST /api/webhooks/twilio-status
+
+POST /api/webhooks/agent-events (ElevenLabs)
+
+6) Dispatcher (unchanged)
+
+Keep the in-process orchestration loop with global cap MAX_CONCURRENCY=20 and per-campaign caps.
+
+Start ElevenLabs calls with metadata { userId, campaignId, leadId, jobId }.
+
+Backoff/retries on failure (max 3 attempts).
+
+7) UI Updates (website + dashboard)
+
+Branding: DialFlow.ai.
+
+Website:
+
+Replace “Start free trial” CTA to route to signup (Supabase Auth).
+
+Hide or downplay “Pricing” (or show “Free trial – payments coming soon”).
+
+Dashboard:
+
+Keep tabs: Overview, Leads, Campaigns, Results, Calendar, Settings.
+
+Settings: show Twilio allocation button, booking link input. Remove billing area for now.
+
+Everything else as spec (light palette styling).
+
+8) Security & Compliance
+
+Verify Supabase JWT on all protected API routes.
+
+Verify Twilio webhook signature for /api/webhooks/twilio-status.
+
+(If available) verify ElevenLabs webhook signature.
+
+Normalize all phone numbers to E.164; basic validation.
+
+Suppression list honored on dispatch.
+
+9) TODOs/Placeholders for Later (comment clearly)
+
+// TODO(payments): reinstate Payoneer gating and is_active_subscriber checks
+
+// TODO(payments): add /api/billing/create-checkout-session & /api/webhooks/payoneer
+
+// TODO(auth): org/team roles if needed
+
+10) Acceptance Criteria (for this phase)
+
+Users can sign up/sign in with Supabase Auth.
+
+New user row is created in users_app.
+
+User can allocate a Twilio number, set a booking link.
+
+CSV leads upload works; leads listed in table.
+
+Campaign create/start/pause works.
+
+Dispatcher dials using ElevenLabs; Twilio status webhook updates outcomes; Actions endpoints send SMS, schedule callbacks, and mark dispositions.
+
+Results page shows charts/logs; Calendar tab embeds booking link.
+
+Pause after each milestone with summary + diffs and ask me only for missing environment values.
