@@ -207,107 +207,149 @@ export default function LeadsPage() {
           <h1 className="text-3xl font-bold text-gray-900">Leads</h1>
           <p className="text-gray-600">Manage your contact database</p>
         </div>
-        <div className="flex items-center space-x-3">
-          <input
-            type="file"
-            accept=".csv"
-            onChange={handleFileUpload}
-            className="hidden"
-            id="csv-upload"
-            data-testid="input-csv-upload"
-          />
-          <label htmlFor="csv-upload">
-            <Button 
-              variant="outline"
-              className="cursor-pointer" 
-              disabled={isUploading || csvUploadMutation.isPending}
-              data-testid="button-upload-csv"
-            >
-              <Upload className="h-4 w-4 mr-2" />
-              {isUploading || csvUploadMutation.isPending ? 'Uploading...' : 'Upload CSV'}
-            </Button>
-          </label>
-
-          <Dialog open={isImportAndCallOpen} onOpenChange={setIsImportAndCallOpen}>
-            <DialogTrigger asChild>
-              <Button data-testid="button-import-and-call">
-                <Zap className="h-4 w-4 mr-2" />
-                Import & Call
-              </Button>
-            </DialogTrigger>
-            <DialogContent className="sm:max-w-[500px]">
-              <DialogHeader>
-                <DialogTitle>Import CSV & Start Calling</DialogTitle>
-                <p className="text-sm text-gray-600">
-                  Upload leads and immediately start an AI calling campaign
-                </p>
-              </DialogHeader>
-              
-              <div className="space-y-4 py-4">
-                <div>
-                  <label className="block text-sm font-medium mb-1">Campaign Name *</label>
-                  <Input
-                    placeholder="e.g. Q1 Real Estate Outreach"
-                    value={batchCallData.campaignName}
-                    onChange={(e) => setBatchCallData({ ...batchCallData, campaignName: e.target.value })}
-                    data-testid="input-batch-campaign-name"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium mb-1">AI Instructions (Optional)</label>
-                  <Textarea
-                    placeholder="Custom instructions for the AI agent..."
-                    value={batchCallData.systemPrompt}
-                    onChange={(e) => setBatchCallData({ ...batchCallData, systemPrompt: e.target.value })}
-                    className="h-20"
-                    data-testid="input-batch-system-prompt"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium mb-1">Max Concurrent Calls</label>
-                  <Input
-                    type="number"
-                    min="1"
-                    max="20"
-                    value={batchCallData.maxConcurrency}
-                    onChange={(e) => setBatchCallData({ ...batchCallData, maxConcurrency: parseInt(e.target.value) })}
-                    data-testid="input-batch-concurrency"
-                  />
-                </div>
-
-                <div className="border-t pt-4">
-                  <input
-                    type="file"
-                    accept=".csv"
-                    onChange={handleImportAndCall}
-                    className="hidden"
-                    id="csv-import-and-call"
-                    data-testid="input-csv-import-and-call"
-                  />
-                  <label htmlFor="csv-import-and-call">
-                    <Button 
-                      className="w-full cursor-pointer" 
-                      disabled={isUploading || importCsvAndStartMutation.isPending || !batchCallData.campaignName.trim()}
-                      data-testid="button-upload-and-call"
-                    >
-                      <Zap className="h-4 w-4 mr-2" />
-                      {isUploading || importCsvAndStartMutation.isPending ? 'Starting Campaign...' : 'Upload CSV & Start Calling'}
-                    </Button>
-                  </label>
-                </div>
-
-                <div className="text-xs text-gray-500 space-y-1">
-                  <p>• CSV must contain "name" and "phone" columns</p>
-                  <p>• Campaign will start immediately after upload</p>
-                  <p>• Calls will be made within business hours (9 AM - 6 PM)</p>
-                </div>
-              </div>
-            </DialogContent>
-          </Dialog>
-        </div>
       </div>
+
+      {/* Upload Section - ElevenLabs Style */}
+      <Card className="bg-gradient-to-r from-blue-50 to-indigo-50 border-2 border-dashed border-blue-200">
+        <CardContent className="p-8">
+          <div className="text-center space-y-6">
+            <div className="mx-auto w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center">
+              <Upload className="h-8 w-8 text-blue-600" />
+            </div>
+            
+            <div>
+              <h2 className="text-2xl font-bold text-gray-900 mb-2">Upload Your Leads</h2>
+              <p className="text-gray-600 max-w-2xl mx-auto">
+                Upload a CSV file to import leads, or use Import & Call to start an AI calling campaign immediately
+              </p>
+            </div>
+
+            <div className="flex items-center justify-center space-x-4">
+              {/* Standard CSV Upload */}
+              <div>
+                <input
+                  type="file"
+                  accept=".csv"
+                  onChange={handleFileUpload}
+                  className="hidden"
+                  id="csv-upload"
+                  data-testid="input-csv-upload"
+                />
+                <label htmlFor="csv-upload">
+                  <Button 
+                    size="lg"
+                    variant="outline"
+                    className="cursor-pointer px-8 py-3" 
+                    disabled={isUploading || csvUploadMutation.isPending}
+                    data-testid="button-upload-csv"
+                  >
+                    <FileText className="h-5 w-5 mr-2" />
+                    {isUploading || csvUploadMutation.isPending ? 'Uploading...' : 'Upload CSV'}
+                  </Button>
+                </label>
+              </div>
+
+              <div className="text-gray-400 font-medium">OR</div>
+
+              {/* Import & Call */}
+              <Dialog open={isImportAndCallOpen} onOpenChange={setIsImportAndCallOpen}>
+                <DialogTrigger asChild>
+                  <Button size="lg" className="px-8 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700" data-testid="button-import-and-call">
+                    <Zap className="h-5 w-5 mr-2" />
+                    Import & Call with AI
+                  </Button>
+                </DialogTrigger>
+                <DialogContent className="sm:max-w-[500px]">
+                  <DialogHeader>
+                    <DialogTitle className="text-xl font-bold">Import CSV & Start AI Calling</DialogTitle>
+                    <p className="text-sm text-gray-600">
+                      Upload leads and immediately start an AI calling campaign like ElevenLabs
+                    </p>
+                  </DialogHeader>
+                  
+                  <div className="space-y-4 py-4">
+                    <div>
+                      <label className="block text-sm font-medium mb-2">Campaign Name *</label>
+                      <Input
+                        placeholder="e.g. Q1 Real Estate Outreach"
+                        value={batchCallData.campaignName}
+                        onChange={(e) => setBatchCallData({ ...batchCallData, campaignName: e.target.value })}
+                        data-testid="input-batch-campaign-name"
+                        className="text-base"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-sm font-medium mb-2">AI Instructions (Optional)</label>
+                      <Textarea
+                        placeholder="You are a friendly sales assistant calling about real estate opportunities. Be conversational and helpful..."
+                        value={batchCallData.systemPrompt}
+                        onChange={(e) => setBatchCallData({ ...batchCallData, systemPrompt: e.target.value })}
+                        className="h-24 text-base"
+                        data-testid="input-batch-system-prompt"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-sm font-medium mb-2">Max Concurrent Calls</label>
+                      <Input
+                        type="number"
+                        min="1"
+                        max="20"
+                        value={batchCallData.maxConcurrency}
+                        onChange={(e) => setBatchCallData({ ...batchCallData, maxConcurrency: parseInt(e.target.value) })}
+                        data-testid="input-batch-concurrency"
+                        className="text-base"
+                      />
+                    </div>
+
+                    <div className="border-t pt-6">
+                      <div className="bg-gray-50 border-2 border-dashed border-gray-300 rounded-lg p-8 text-center">
+                        <input
+                          type="file"
+                          accept=".csv"
+                          onChange={handleImportAndCall}
+                          className="hidden"
+                          id="csv-import-and-call"
+                          data-testid="input-csv-import-and-call"
+                        />
+                        <label htmlFor="csv-import-and-call">
+                          <div className="cursor-pointer">
+                            <Upload className="h-12 w-12 text-gray-400 mx-auto mb-4" />
+                            <Button 
+                              className="w-full cursor-pointer bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700" 
+                              disabled={isUploading || importCsvAndStartMutation.isPending || !batchCallData.campaignName.trim()}
+                              data-testid="button-upload-and-call"
+                              size="lg"
+                            >
+                              <Zap className="h-5 w-5 mr-2" />
+                              {isUploading || importCsvAndStartMutation.isPending ? 'Starting Campaign...' : 'Upload CSV & Start Calling'}
+                            </Button>
+                          </div>
+                        </label>
+                      </div>
+                    </div>
+
+                    <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                      <div className="text-sm text-blue-800 space-y-1">
+                        <p className="font-medium">📋 Requirements:</p>
+                        <p>• CSV must contain "name" and "phone" columns</p>
+                        <p>• Calls start immediately after upload</p>
+                        <p>• AI will call within business hours (9 AM - 6 PM)</p>
+                        <p>• Powered by ElevenLabs AI voice technology</p>
+                      </div>
+                    </div>
+                  </div>
+                </DialogContent>
+              </Dialog>
+            </div>
+
+            <div className="text-sm text-gray-500">
+              Supports CSV files with name, phone, notes, and tags columns
+            </div>
+          </div>
+        </CardContent>
+      </Card>
 
       {/* Stats */}
       <div className="grid md:grid-cols-4 gap-4">
