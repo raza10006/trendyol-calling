@@ -19,6 +19,9 @@ export const api = {
   importLeads: (leads: any[]) => 
     apiRequest("POST", "/api/leads/import", { leads }),
 
+  importAndCall: (leads: any[], campaignName: string, systemPrompt?: string, maxConcurrency?: number) => 
+    apiRequest("POST", "/api/leads/import-and-call", { leads, campaignName, systemPrompt, maxConcurrency }),
+
   suppressLead: (id: string) => 
     apiRequest("POST", `/api/leads/${id}/suppress`),
 

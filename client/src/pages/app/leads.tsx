@@ -2,8 +2,16 @@ import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { 
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog';
 import { 
   Table,
   TableBody,
@@ -23,12 +31,19 @@ import {
   MessageSquare, 
   UserX,
   FileText,
-  Users
+  Users,
+  Zap
 } from 'lucide-react';
 
 export default function LeadsPage() {
   const [search, setSearch] = useState('');
   const [isUploading, setIsUploading] = useState(false);
+  const [isImportAndCallOpen, setIsImportAndCallOpen] = useState(false);
+  const [batchCallData, setBatchCallData] = useState({
+    campaignName: '',
+    systemPrompt: '',
+    maxConcurrency: 5
+  });
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
@@ -76,6 +91,28 @@ export default function LeadsPage() {
     }
   });
 
+  // Import and call mutation
+  const importAndCallMutation = useMutation({
+    mutationFn: ({ leads, ...params }: any) => api.importAndCall(leads, params.campaignName, params.systemPrompt, params.maxConcurrency),
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ['/api/leads'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/campaigns'] });
+      setIsImportAndCallOpen(false);
+      setBatchCallData({ campaignName: '', systemPrompt: '', maxConcurrency: 5 });
+      toast({
+        title: 'Batch calling started!',
+        description: data.message,
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        variant: 'destructive',
+        title: 'Batch call failed',
+        description: error.message,
+      });
+    }
+  });
+
   const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
@@ -107,6 +144,56 @@ export default function LeadsPage() {
     suppressMutation.mutate(id);
   };
 
+  const handleImportAndCall = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    if (!batchCallData.campaignName.trim()) {
+      toast({
+        variant: 'destructive',
+        title: 'Campaign name required',
+        description: 'Please enter a campaign name for batch calling',
+      });
+      return;
+    }
+
+    setIsUploading(true);
+    
+    Papa.parse(file, {
+      header: true,
+      complete: (results) => {
+        const leadsData = results.data.filter((row: any) => row.name && row.phone);
+        
+        if (leadsData.length === 0) {
+          toast({
+            variant: 'destructive',
+            title: 'No valid leads found',
+            description: 'CSV must contain name and phone columns with data',
+          });
+          setIsUploading(false);
+          return;
+        }
+
+        importAndCallMutation.mutate({
+          leads: leadsData,
+          ...batchCallData
+        });
+        setIsUploading(false);
+      },
+      error: () => {
+        toast({
+          variant: 'destructive',
+          title: 'Upload failed',
+          description: 'Failed to parse CSV file',
+        });
+        setIsUploading(false);
+      }
+    });
+
+    // Clear input
+    event.target.value = '';
+  };
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -126,6 +213,7 @@ export default function LeadsPage() {
           />
           <label htmlFor="csv-upload">
             <Button 
+              variant="outline"
               className="cursor-pointer" 
               disabled={isUploading}
               data-testid="button-upload-csv"
@@ -134,6 +222,85 @@ export default function LeadsPage() {
               {isUploading ? 'Uploading...' : 'Upload CSV'}
             </Button>
           </label>
+
+          <Dialog open={isImportAndCallOpen} onOpenChange={setIsImportAndCallOpen}>
+            <DialogTrigger asChild>
+              <Button data-testid="button-import-and-call">
+                <Zap className="h-4 w-4 mr-2" />
+                Import & Call
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="sm:max-w-[500px]">
+              <DialogHeader>
+                <DialogTitle>Import CSV & Start Calling</DialogTitle>
+                <p className="text-sm text-gray-600">
+                  Upload leads and immediately start an AI calling campaign
+                </p>
+              </DialogHeader>
+              
+              <div className="space-y-4 py-4">
+                <div>
+                  <label className="block text-sm font-medium mb-1">Campaign Name *</label>
+                  <Input
+                    placeholder="e.g. Q1 Real Estate Outreach"
+                    value={batchCallData.campaignName}
+                    onChange={(e) => setBatchCallData({ ...batchCallData, campaignName: e.target.value })}
+                    data-testid="input-batch-campaign-name"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium mb-1">AI Instructions (Optional)</label>
+                  <Textarea
+                    placeholder="Custom instructions for the AI agent..."
+                    value={batchCallData.systemPrompt}
+                    onChange={(e) => setBatchCallData({ ...batchCallData, systemPrompt: e.target.value })}
+                    className="h-20"
+                    data-testid="input-batch-system-prompt"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium mb-1">Max Concurrent Calls</label>
+                  <Input
+                    type="number"
+                    min="1"
+                    max="20"
+                    value={batchCallData.maxConcurrency}
+                    onChange={(e) => setBatchCallData({ ...batchCallData, maxConcurrency: parseInt(e.target.value) })}
+                    data-testid="input-batch-concurrency"
+                  />
+                </div>
+
+                <div className="border-t pt-4">
+                  <input
+                    type="file"
+                    accept=".csv"
+                    onChange={handleImportAndCall}
+                    className="hidden"
+                    id="csv-import-and-call"
+                    data-testid="input-csv-import-and-call"
+                  />
+                  <label htmlFor="csv-import-and-call">
+                    <Button 
+                      className="w-full cursor-pointer" 
+                      disabled={isUploading || importAndCallMutation.isPending || !batchCallData.campaignName.trim()}
+                      data-testid="button-upload-and-call"
+                    >
+                      <Zap className="h-4 w-4 mr-2" />
+                      {isUploading || importAndCallMutation.isPending ? 'Starting Campaign...' : 'Upload CSV & Start Calling'}
+                    </Button>
+                  </label>
+                </div>
+
+                <div className="text-xs text-gray-500 space-y-1">
+                  <p>• CSV must contain "name" and "phone" columns</p>
+                  <p>• Campaign will start immediately after upload</p>
+                  <p>• Calls will be made within business hours (9 AM - 6 PM)</p>
+                </div>
+              </div>
+            </DialogContent>
+          </Dialog>
         </div>
       </div>
 
