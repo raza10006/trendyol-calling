@@ -163,10 +163,11 @@ export default function LeadsPage() {
       setIsUploading(false);
     },
     onError: (error: any) => {
+      console.error('Campaign start error:', error);
       toast({
         variant: 'destructive',
         title: 'Failed to start campaign',
-        description: error.message,
+        description: error.message || 'Please check your CSV format and try again',
       });
       setIsUploading(false);
     }
