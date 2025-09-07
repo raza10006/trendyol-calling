@@ -1,52 +1,12 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
+import { requireAuth, requireActiveSubscription } from "./auth";
+import { supabaseAdmin } from "./supabase";
 import { insertLeadSchema, insertCampaignSchema, insertCallJobSchema } from "@shared/schema";
 import { z } from "zod";
 import crypto from "crypto";
-
-// Extend Express Request type to include userId
-declare global {
-  namespace Express {
-    interface Request {
-      userId: string;
-      user?: any;
-    }
-  }
-}
-
-// Middleware to verify authentication
-const requireAuth = (req: any, res: any, next: any) => {
-  const userId = req.headers['x-user-id'];
-  const adminSecret = req.headers['x-admin-secret'];
-  
-  // For demo purposes, bypass auth with admin secret
-  if (adminSecret === 'dev-secret') {
-    req.userId = 'user_123'; // Use our default user ID
-    return next();
-  }
-  
-  if (!userId) {
-    return res.status(401).json({ message: "Authentication required" });
-  }
-  req.userId = userId;
-  next();
-};
-
-// Middleware to verify active subscription
-const requireActiveSubscription = async (req: any, res: any, next: any) => {
-  try {
-    const user = await storage.getUser(req.userId);
-    if (!user || !user.isActiveSubscriber) {
-      return res.status(403).json({ message: "Active subscription required" });
-    }
-    req.user = user;
-    next();
-  } catch (error) {
-    console.error("Subscription verification error:", error);
-    res.status(500).json({ message: "Failed to verify subscription" });
-  }
-};
+import twilio from "twilio";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Health check
@@ -54,37 +14,45 @@ export async function registerRoutes(app: Express): Promise<Server> {
     res.status(200).json({ status: "ok" });
   });
 
-  // Auth endpoints
-  app.post("/api/auth/user", requireAuth, async (req, res) => {
+  // User endpoints
+  app.get("/api/users/me", requireAuth, requireActiveSubscription, async (req, res) => {
     try {
-      const { email } = req.body;
-      let user = await storage.getUserByEmail(email);
-      
-      if (!user) {
-        user = await storage.createUser({
-          id: crypto.randomUUID(),
-          email,
-          plan: "free",
-          isActiveSubscriber: false
-        });
+      const { data: user, error } = await supabaseAdmin
+        .from('users_app')
+        .select('*')
+        .eq('id', req.userId)
+        .single();
+
+      if (error || !user) {
+        return res.status(404).json({ message: "User not found" });
       }
-      
+
       res.json(user);
     } catch (error) {
-      res.status(500).json({ message: "Failed to get or create user" });
+      console.error('Get user error:', error);
+      res.status(500).json({ message: "Failed to fetch user profile" });
     }
   });
 
-  // User profile endpoints
-  app.get("/api/user/profile", requireAuth, requireActiveSubscription, async (req, res) => {
+  app.post("/api/users/booking-link", requireAuth, requireActiveSubscription, async (req, res) => {
     try {
-      const user = await storage.getUser(req.userId);
-      if (!user) {
-        return res.status(404).json({ message: "User not found" });
+      const { booking_link } = req.body;
+
+      const { data, error } = await supabaseAdmin
+        .from('users_app')
+        .update({ booking_link })
+        .eq('id', req.userId)
+        .select()
+        .single();
+
+      if (error) {
+        return res.status(400).json({ message: "Failed to update booking link" });
       }
-      res.json(user);
+
+      res.json(data);
     } catch (error) {
-      res.status(500).json({ message: "Failed to fetch user profile" });
+      console.error('Update booking link error:', error);
+      res.status(500).json({ message: "Failed to update booking link" });
     }
   });
 
@@ -190,10 +158,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const page = parseInt(req.query.page as string) || 1;
       const limit = parseInt(req.query.limit as string) || 50;
       const offset = (page - 1) * limit;
-      
-      const leads = await storage.getLeads(req.userId, limit, offset);
-      res.json(leads);
+      const search = req.query.search as string;
+
+      let query = supabaseAdmin
+        .from('leads')
+        .select('*')
+        .eq('user_id', req.userId)
+        .order('created_at', { ascending: false })
+        .range(offset, offset + limit - 1);
+
+      if (search) {
+        query = query.or(`name.ilike.%${search}%,phone.ilike.%${search}%`);
+      }
+
+      const { data: leads, error } = await query;
+
+      if (error) {
+        throw error;
+      }
+
+      res.json(leads || []);
     } catch (error) {
+      console.error('Get leads error:', error);
       res.status(500).json({ message: "Failed to fetch leads" });
     }
   });
@@ -206,18 +192,98 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "Invalid leads data" });
       }
 
-      const validatedLeads = leadsData.map(lead => ({
-        ...insertLeadSchema.parse(lead),
-        userId: req.userId
+      // Normalize phone numbers to E.164 format
+      const normalizePhone = (phone: string): string => {
+        // Remove all non-digit characters except +
+        const cleaned = phone.replace(/[^\d+]/g, '');
+        
+        // If it starts with +, keep it as is
+        if (cleaned.startsWith('+')) {
+          return cleaned;
+        }
+        
+        // If it's 10 digits, assume US number
+        if (cleaned.length === 10) {
+          return `+1${cleaned}`;
+        }
+        
+        // If it's 11 digits and starts with 1, assume US number
+        if (cleaned.length === 11 && cleaned.startsWith('1')) {
+          return `+${cleaned}`;
+        }
+        
+        // Otherwise, add + if not present
+        return cleaned.startsWith('+') ? cleaned : `+${cleaned}`;
+      };
+
+      const processedLeads = leadsData.map(lead => ({
+        user_id: req.userId,
+        name: lead.name || 'Unknown',
+        phone: normalizePhone(lead.phone || ''),
+        notes: lead.notes || '',
+        tags: Array.isArray(lead.tags) ? lead.tags : (lead.tags ? [lead.tags] : []),
+        suppressed: false
       }));
 
-      const createdLeads = await storage.createLeads(validatedLeads);
-      res.json({ imported: createdLeads.length, leads: createdLeads });
-    } catch (error) {
-      if (error instanceof z.ZodError) {
-        return res.status(400).json({ message: "Invalid lead data", errors: error.errors });
+      const { data: createdLeads, error } = await supabaseAdmin
+        .from('leads')
+        .insert(processedLeads)
+        .select();
+
+      if (error) {
+        throw error;
       }
+
+      res.json({ imported: createdLeads?.length || 0, leads: createdLeads });
+    } catch (error) {
+      console.error('Import leads error:', error);
       res.status(500).json({ message: "Failed to import leads" });
+    }
+  });
+
+  app.post("/api/leads/:id/suppress", requireAuth, requireActiveSubscription, async (req, res) => {
+    try {
+      const { id } = req.params;
+
+      // Get lead to get phone number
+      const { data: lead, error: leadError } = await supabaseAdmin
+        .from('leads')
+        .select('phone')
+        .eq('id', id)
+        .eq('user_id', req.userId)
+        .single();
+
+      if (leadError || !lead) {
+        return res.status(404).json({ message: "Lead not found" });
+      }
+
+      // Update lead as suppressed
+      const { error: updateError } = await supabaseAdmin
+        .from('leads')
+        .update({ suppressed: true })
+        .eq('id', id)
+        .eq('user_id', req.userId);
+
+      if (updateError) {
+        throw updateError;
+      }
+
+      // Add to suppression list
+      const { error: suppressError } = await supabaseAdmin
+        .from('suppression')
+        .upsert({ 
+          user_id: req.userId, 
+          phone: lead.phone 
+        });
+
+      if (suppressError) {
+        console.error('Suppression list error:', suppressError);
+      }
+
+      res.json({ message: "Lead suppressed successfully" });
+    } catch (error) {
+      console.error('Suppress lead error:', error);
+      res.status(500).json({ message: "Failed to suppress lead" });
     }
   });
 
