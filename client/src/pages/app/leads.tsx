@@ -56,11 +56,11 @@ export default function LeadsPage() {
   // Import leads mutation
   const importMutation = useMutation({
     mutationFn: api.importLeads,
-    onSuccess: (data) => {
+    onSuccess: (data: any) => {
       queryClient.invalidateQueries({ queryKey: ['/api/leads'] });
       toast({
         title: 'Import successful',
-        description: `${data.imported} leads imported successfully`,
+        description: `${data.imported || data.length || 'Some'} leads imported successfully`,
       });
     },
     onError: (error: any) => {
@@ -94,14 +94,14 @@ export default function LeadsPage() {
   // Import and call mutation
   const importAndCallMutation = useMutation({
     mutationFn: ({ leads, ...params }: any) => api.importAndCall(leads, params.campaignName, params.systemPrompt, params.maxConcurrency),
-    onSuccess: (data) => {
+    onSuccess: (data: any) => {
       queryClient.invalidateQueries({ queryKey: ['/api/leads'] });
       queryClient.invalidateQueries({ queryKey: ['/api/campaigns'] });
       setIsImportAndCallOpen(false);
       setBatchCallData({ campaignName: '', systemPrompt: '', maxConcurrency: 5 });
       toast({
         title: 'Batch calling started!',
-        description: data.message,
+        description: data.message || 'Campaign started successfully',
       });
     },
     onError: (error: any) => {
@@ -317,7 +317,7 @@ export default function LeadsPage() {
             <Users className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{leads.length}</div>
+            <div className="text-2xl font-bold">{Array.isArray(leads) ? leads.length : 0}</div>
           </CardContent>
         </Card>
         
@@ -327,7 +327,7 @@ export default function LeadsPage() {
             <Phone className="h-4 w-4 text-green-600" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{leads.filter((l: any) => !l.suppressed).length}</div>
+            <div className="text-2xl font-bold">{Array.isArray(leads) ? leads.filter((l: any) => !l.suppressed).length : 0}</div>
           </CardContent>
         </Card>
         
@@ -337,7 +337,7 @@ export default function LeadsPage() {
             <UserX className="h-4 w-4 text-red-600" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{leads.filter((l: any) => l.suppressed).length}</div>
+            <div className="text-2xl font-bold">{Array.isArray(leads) ? leads.filter((l: any) => l.suppressed).length : 0}</div>
           </CardContent>
         </Card>
         
@@ -347,7 +347,7 @@ export default function LeadsPage() {
             <Filter className="h-4 w-4 text-blue-600" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{leads.filter((l: any) => l.tags?.length > 0).length}</div>
+            <div className="text-2xl font-bold">{Array.isArray(leads) ? leads.filter((l: any) => l.tags?.length > 0).length : 0}</div>
           </CardContent>
         </Card>
       </div>
@@ -373,7 +373,7 @@ export default function LeadsPage() {
       {/* Leads Table */}
       <Card>
         <CardContent className="p-0">
-          {leads.length === 0 ? (
+          {!Array.isArray(leads) || leads.length === 0 ? (
             <div className="p-12 text-center">
               <FileText className="h-12 w-12 text-gray-400 mx-auto mb-4" />
               <h3 className="text-lg font-medium text-gray-900 mb-2">No leads yet</h3>
@@ -398,7 +398,7 @@ export default function LeadsPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {leads.map((lead: any) => (
+                {Array.isArray(leads) && leads.map((lead: any) => (
                   <TableRow key={lead.id} data-testid={`row-lead-${lead.id}`}>
                     <TableCell className="font-medium">{lead.name}</TableCell>
                     <TableCell>{lead.phone}</TableCell>
