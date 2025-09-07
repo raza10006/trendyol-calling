@@ -149,25 +149,29 @@ export default function LeadsPage() {
 
   // Import CSV and start campaign mutation
   const importCsvAndStartMutation = useMutation({
-    mutationFn: ({ file, campaignData }: { file: File; campaignData: any }) => 
-      api.importCsvAndStartCampaign(file, campaignData),
+    mutationFn: ({ file, campaignData }: { file: File; campaignData: any }) => {
+      console.log('Starting CSV upload with file:', file.name, 'campaign:', campaignData.name);
+      return api.importCsvAndStartCampaign(file, campaignData);
+    },
     onSuccess: (data) => {
+      console.log('Campaign started successfully:', data);
       queryClient.invalidateQueries({ queryKey: ['/api/leads'] });
       queryClient.invalidateQueries({ queryKey: ['/api/campaigns'] });
       setIsImportAndCallOpen(false);
       setBatchCallData({ campaignName: '', systemPrompt: '', maxConcurrency: 5 });
       toast({
-        title: 'Campaign started successfully!',
-        description: data.message,
+        title: '🎉 Campaign Started!',
+        description: `${data.importSummary?.imported || 0} leads imported. Campaign "${data.campaignId ? 'created' : 'started'}" successfully!`,
       });
       setIsUploading(false);
     },
     onError: (error: any) => {
-      console.error('Campaign start error:', error);
+      console.error('Campaign start error details:', error);
+      const errorMessage = error?.message || error?.toString() || 'Unknown error occurred';
       toast({
         variant: 'destructive',
         title: 'Failed to start campaign',
-        description: error.message || 'Please check your CSV format and try again',
+        description: errorMessage,
       });
       setIsUploading(false);
     }
@@ -175,7 +179,12 @@ export default function LeadsPage() {
 
   const handleImportAndCall = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
-    if (!file) return;
+    if (!file) {
+      console.log('No file selected');
+      return;
+    }
+
+    console.log('File selected:', file.name, file.size, 'bytes');
 
     if (!batchCallData.campaignName.trim()) {
       toast({
@@ -196,6 +205,7 @@ export default function LeadsPage() {
       window_end: "18:00"
     };
 
+    console.log('Submitting campaign data:', campaignData);
     importCsvAndStartMutation.mutate({ file, campaignData });
     event.target.value = '';
   };
