@@ -1,18 +1,31 @@
-import { Link } from 'wouter';
+import { Link, useLocation } from 'wouter';
 import { Button } from '@/components/ui/button';
+import { useAuth } from '@/components/auth/auth-provider';
 import { ArrowRight, Phone, MessageSquare, Calendar, BarChart3 } from 'lucide-react';
+import Footer from '@/components/marketing/footer';
 
 export default function HomePage() {
+  const { user } = useAuth();
+  const [, setLocation] = useLocation();
+
+  const handleCTAClick = () => {
+    if (user) {
+      setLocation('/app/overview');
+    } else {
+      setLocation('/auth');
+    }
+  };
+
   return (
-    <div className="min-h-screen bg-white">
+    <div className="min-h-screen bg-white flex flex-col">
       {/* Navigation */}
       <nav className="border-b border-gray-200">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between items-center h-16">
-            <div className="flex items-center">
+            <Link href="/" className="flex items-center">
               <Phone className="h-8 w-8 text-blue-600" />
               <span className="ml-2 text-xl font-bold text-gray-900">DialFlow.ai</span>
-            </div>
+            </Link>
             <div className="hidden md:flex items-center space-x-8">
               <Link href="/pricing" className="text-gray-600 hover:text-gray-900">
                 Pricing
@@ -20,12 +33,20 @@ export default function HomePage() {
               <a href="#" className="text-gray-600 hover:text-gray-900">
                 Docs
               </a>
-              <Link href="/auth" className="text-gray-600 hover:text-gray-900">
-                Sign in
-              </Link>
-              <Link href="/auth">
-                <Button>Start free trial</Button>
-              </Link>
+              {user ? (
+                <Link href="/app/overview">
+                  <Button>Go to app</Button>
+                </Link>
+              ) : (
+                <>
+                  <Link href="/auth" className="text-gray-600 hover:text-gray-900">
+                    Sign in
+                  </Link>
+                  <Link href="/auth">
+                    <Button>Start free trial</Button>
+                  </Link>
+                </>
+              )}
             </div>
           </div>
         </div>
@@ -42,17 +63,24 @@ export default function HomePage() {
             Upload leads, run campaigns, auto-SMS booking links. Scale your sales outreach with AI voice agents that sound human and convert prospects into booked meetings.
           </p>
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
-            <Link href="/auth">
-              <Button size="lg" className="text-lg px-8">
-                Start free trial
-                <ArrowRight className="ml-2 h-5 w-5" />
-              </Button>
-            </Link>
-            <Link href="/auth">
-              <Button variant="outline" size="lg" className="text-lg px-8">
-                See live demo
-              </Button>
-            </Link>
+            <Button 
+              size="lg" 
+              className="text-lg px-8" 
+              onClick={handleCTAClick}
+              data-testid="cta-start-trial"
+            >
+              {user ? 'Go to app' : 'Start free trial'}
+              <ArrowRight className="ml-2 h-5 w-5" />
+            </Button>
+            <Button 
+              variant="outline" 
+              size="lg" 
+              className="text-lg px-8"
+              onClick={handleCTAClick}
+              data-testid="cta-live-demo"
+            >
+              {user ? 'Go to app' : 'See live demo'}
+            </Button>
           </div>
         </div>
 
@@ -88,6 +116,8 @@ export default function HomePage() {
           </div>
         </div>
       </div>
+
+      <Footer />
     </div>
   );
 }
