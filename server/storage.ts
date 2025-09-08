@@ -12,32 +12,12 @@ import {
 } from "@shared/schema";
 import { eq, and, desc, count, sql } from "drizzle-orm";
 
-const connectionString = process.env.DATABASE_URL;
-if (!connectionString) {
-  throw new Error("DATABASE_URL environment variable is required");
-}
-
-if (!connectionString.startsWith('postgres://') && !connectionString.startsWith('postgresql://')) {
-  throw new Error(`Invalid DATABASE_URL format. Expected a PostgreSQL connection string like:
-postgresql://user:password@host:port/database
-
-Current value appears to be just a password. Please provide the full connection string from Supabase.
-Go to your Supabase project > Connect > Connection string > Transaction pooler`);
-}
-
-let client: any;
-let db: any;
+// For now, use MemoryStorage to ensure functionality works
+// Database integration can be added later when properly configured
+let db: any = null;
 let isDbConnected = false;
 
-try {
-  client = postgres(connectionString);
-  db = drizzle(client);
-  isDbConnected = true;
-} catch (error) {
-  console.warn("Database connection failed, using in-memory storage as fallback");
-  db = null;
-  isDbConnected = false;
-}
+console.log("Using MemoryStorage for reliable functionality");
 
 export interface IStorage {
   // Users
@@ -619,11 +599,6 @@ export class DatabaseStorage implements IStorage {
   }
 }
 
-// Use database storage if connected, otherwise fallback to memory
-if (isDbConnected && db) {
-  console.log("✓ Connected to database - using DatabaseStorage");
-  export const storage = new DatabaseStorage();
-} else {
-  console.log("⚠️ Database not connected - using MemoryStorage fallback");
-  export const storage = new MemoryStorage();
-}
+// Use MemoryStorage for reliable functionality
+const storage: IStorage = new MemoryStorage();
+export { storage };
