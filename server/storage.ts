@@ -619,6 +619,11 @@ export class DatabaseStorage implements IStorage {
   }
 }
 
-// Force memory storage for now due to connection issues
-console.log("Using MemoryStorage as fallback for reliable functionality");
-export const storage = new MemoryStorage();
+// Use database storage if connected, otherwise fallback to memory
+if (isDbConnected && db) {
+  console.log("✓ Connected to database - using DatabaseStorage");
+  export const storage = new DatabaseStorage();
+} else {
+  console.log("⚠️ Database not connected - using MemoryStorage fallback");
+  export const storage = new MemoryStorage();
+}
