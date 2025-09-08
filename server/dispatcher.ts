@@ -92,7 +92,7 @@ class CallDispatcher {
   }
 
   private async startCall(job: any) {
-    const DEBUG_DIAGNOSTICS = process.env.DEBUG_DIAGNOSTICS === 'true';
+    const DEBUG_DIAGNOSTICS = true; // Enable debug for ElevenLabs response
     
     console.log(`🚀 Starting REAL ElevenLabs call for job: ${job.id}`);
     
@@ -178,7 +178,7 @@ class CallDispatcher {
         },
         body: JSON.stringify({
           agent_id: agentId,
-          agent_phone_number_id: process.env.ELEVENLABS_PHONE_NUMBER_ID || 'pn_99a9a1b2f50c4b9ebb3c2b31ea5c7b00', // ElevenLabs phone number ID (not the phone number itself)
+          agent_phone_number_id: process.env.ELEVENLABS_PHONE_NUMBER_ID || 'phnum_2201k3r5qk7rfmy97mzhav1rymmx', // Your real ElevenLabs phone number ID
           to_number: toNumber,
           conversation_initiation_client_data: {
             systemPrompt: campaign.systemPrompt || "You are a helpful AI assistant making an outbound call.",
@@ -194,13 +194,12 @@ class CallDispatcher {
 
       const responseText = await response.text();
       
-      if (DEBUG_DIAGNOSTICS) {
-        console.log('🎙️ ElevenLabs API response:', {
-          status: response.status,
-          ok: response.ok,
-          body: responseText.substring(0, 200)
-        });
-      }
+      console.log('🎙️ ElevenLabs API FULL RESPONSE:', {
+        status: response.status,
+        ok: response.ok,
+        headers: Object.fromEntries(response.headers.entries()),
+        body: responseText
+      });
 
       if (!response.ok) {
         const error = `HTTP ${response.status}: ${responseText}`;
@@ -214,9 +213,13 @@ class CallDispatcher {
       }
 
       const result = JSON.parse(responseText);
-      const conversationId = result.conversation_id;
+      console.log('📋 Parsed ElevenLabs result:', result);
+      
+      // Check for different possible response fields
+      const conversationId = result.conversation_id || result.conversationId || result.id || result.call_id;
 
       if (!conversationId) {
+        console.error('❌ No conversation ID found in response. Available fields:', Object.keys(result));
         throw new Error('No conversation_id in ElevenLabs response');
       }
 
