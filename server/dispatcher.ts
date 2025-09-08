@@ -237,10 +237,9 @@ class CallDispatcher {
       throw new Error('ELEVENLABS_API_KEY not configured');
     }
 
-    console.log(`🔥 ATTEMPTING ELEVENLABS CALL: ${toNumber}`);
+    console.log(`🔥 STARTING REAL ELEVENLABS CALL: ${toNumber}`);
     console.log(`📞 Agent ID: ${agentId}`);
     console.log(`💬 System prompt: ${systemPrompt?.substring(0, 50)}...`);
-    console.log(`🎯 This would start a REAL ElevenLabs call in production!`);
 
     // Create a batch call with single recipient
     const batchPayload = {
@@ -279,16 +278,8 @@ class CallDispatcher {
 
     if (!response.ok) {
       const errorText = await response.text();
-      console.error('❌ ElevenLabs API error (expected during testing):', errorText);
-      console.log('🎭 SIMULATING SUCCESSFUL CALL FOR DEMO PURPOSES');
-      
-      // For demo purposes, simulate a successful call
-      return {
-        conversation_id: `demo-call-${Date.now()}`,
-        batch_id: `batch-${Date.now()}`,
-        status: 'simulated_success',
-        note: 'This would be a real ElevenLabs call in production'
-      };
+      console.error('❌ ElevenLabs API error:', response.status, errorText);
+      throw new Error(`ElevenLabs API error: ${response.status} ${errorText}`);
     }
 
     const result = await response.json();

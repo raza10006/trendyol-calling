@@ -10,7 +10,8 @@ import {
   Settings,
   Search,
   LogOut,
-  Phone
+  Phone,
+  History
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -22,6 +23,7 @@ const navigation = [
   { name: 'Overview', href: '/app/overview', icon: LayoutDashboard },
   { name: 'Leads', href: '/app/leads', icon: Users },
   { name: 'Campaigns', href: '/app/campaigns', icon: Megaphone },
+  { name: 'Call History', href: '/app/call-history', icon: History },
   { name: 'Results', href: '/app/results', icon: BarChart3 },
   { name: 'Calendar', href: '/app/calendar', icon: Calendar },
   { name: 'Settings', href: '/app/settings', icon: Settings },
