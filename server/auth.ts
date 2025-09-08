@@ -90,11 +90,17 @@ async function ensureUserRecord(userId: string, email: string) {
       user = await storage.createUser({
         id: userId,
         email: email,
-        twilioPhone: '+15551234567', // Mock phone for dev
+        twilioPhone: '+19789499707', // Real registered ElevenLabs/Twilio number
         subscriptionStatus: 'active',
         createdAt: new Date(),
       });
       console.log('✅ Created user record:', userId);
+    } else if (user.twilioPhone !== '+19789499707') {
+      // Update existing user with correct phone number
+      user = await storage.updateUser(userId, {
+        twilioPhone: '+19789499707'
+      });
+      console.log('✅ Updated user record with correct phone number:', userId);
     }
     
     return user;

@@ -178,7 +178,7 @@ class CallDispatcher {
         },
         body: JSON.stringify({
           agent_id: agentId,
-          agent_phone_number_id: process.env.ELEVENLABS_PHONE_NUMBER_ID || fromNumber, // Requires ElevenLabs registered phone ID
+          agent_phone_number_id: process.env.ELEVENLABS_PHONE_NUMBER_ID || 'pn_99a9a1b2f50c4b9ebb3c2b31ea5c7b00', // ElevenLabs phone number ID (not the phone number itself)
           to_number: toNumber,
           conversation_initiation_client_data: {
             systemPrompt: campaign.systemPrompt || "You are a helpful AI assistant making an outbound call.",
