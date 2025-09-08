@@ -26,64 +26,23 @@ export default function OverviewPage() {
     refetchInterval: isPolling ? 5000 : false
   });
 
-  // Fetch real analytics data for KPIs
-  const today = new Date();
-  const last7Days = new Date(today.getTime() - 7 * 24 * 60 * 60 * 1000);
-
-  const { data: weeklyResults } = useQuery({
-    queryKey: ['/api/results/summary', null, last7Days.toISOString(), today.toISOString()],
-    queryFn: async (): Promise<any> => {
-      const params = new URLSearchParams();
-      params.append('from', last7Days.toISOString());
-      params.append('to', today.toISOString());
-      
-      const response = await fetch(`/api/results/summary?${params}`, {
-        headers: { 'Authorization': 'Bearer dev-token' }
-      });
-      if (!response.ok) return null;
-      return response.json();
-    }
-  });
-
-  const { data: campaigns = [] } = useQuery({
-    queryKey: ['/api/campaigns']
-  });
-
-  const { data: leads = [] } = useQuery({
-    queryKey: ['/api/leads']
-  });
-
-  // Calculate KPIs from real data
+  // Mock data for now - in real app these would be computed from API calls
   const kpis = {
-    totalLeads: Array.isArray(leads) ? leads.length : 0,
-    activeCampaigns: Array.isArray(campaigns) ? campaigns.filter((c: any) => c.status === 'running').length : 0,
-    conversions: weeklyResults?.dispositions?.interested || 0,
-    activeCalls: weeklyResults?.calls?.total || 0
+    totalLeads: 0,
+    activeCampaigns: 0,
+    conversions: 0,
+    activeCalls: 0
   };
 
-  // Fetch real performance data for chart
-  const { data: timeseriesData } = useQuery({
-    queryKey: ['/api/results/timeseries', null, last7Days.toISOString(), today.toISOString()],
-    queryFn: async (): Promise<any> => {
-      const params = new URLSearchParams();
-      params.append('from', last7Days.toISOString());
-      params.append('to', today.toISOString());
-      params.append('interval', 'day');
-      
-      const response = await fetch(`/api/results/timeseries?${params}`, {
-        headers: { 'Authorization': 'Bearer dev-token' }
-      });
-      if (!response.ok) return [];
-      return response.json();
-    }
-  });
-
-  const recentPerformance = timeseriesData ? timeseriesData.map((item: any) => ({
-    day: new Date(item.ts).toLocaleDateString('en-US', { weekday: 'short' }),
-    completed: item.completed,
-    failed: item.failed,
-    interested: item.interested
-  })) : [];
+  const recentPerformance = [
+    { day: 'Mon', completed: 12, failed: 3 },
+    { day: 'Tue', completed: 18, failed: 2 },
+    { day: 'Wed', completed: 15, failed: 5 },
+    { day: 'Thu', completed: 22, failed: 1 },
+    { day: 'Fri', completed: 28, failed: 4 },
+    { day: 'Sat', completed: 16, failed: 2 },
+    { day: 'Sun', completed: 20, failed: 3 },
+  ];
 
   useEffect(() => {
     // Clean up polling on unmount
@@ -114,7 +73,7 @@ export default function OverviewPage() {
             <Users className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold" data-testid="overview-total-leads">{kpis.totalLeads}</div>
+            <div className="text-2xl font-bold">{kpis.totalLeads}</div>
             <p className="text-xs text-muted-foreground">Ready for outreach</p>
           </CardContent>
         </Card>
@@ -125,7 +84,7 @@ export default function OverviewPage() {
             <Megaphone className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold" data-testid="overview-active-campaigns">{kpis.activeCampaigns}</div>
+            <div className="text-2xl font-bold">{kpis.activeCampaigns}</div>
             <p className="text-xs text-muted-foreground">Currently running</p>
           </CardContent>
         </Card>
@@ -136,10 +95,8 @@ export default function OverviewPage() {
             <TrendingUp className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold" data-testid="overview-conversions">{kpis.conversions}</div>
-            <p className="text-xs text-muted-foreground">
-              {weeklyResults ? 'This week' : 'Interested prospects'}
-            </p>
+            <div className="text-2xl font-bold">{kpis.conversions}</div>
+            <p className="text-xs text-muted-foreground">Interested prospects</p>
           </CardContent>
         </Card>
 
@@ -149,10 +106,8 @@ export default function OverviewPage() {
             <Phone className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold" data-testid="overview-total-calls">{kpis.activeCalls}</div>
-            <p className="text-xs text-muted-foreground">
-              {weeklyResults ? 'Total this week' : 'In progress now'}
-            </p>
+            <div className="text-2xl font-bold">{kpis.activeCalls}</div>
+            <p className="text-xs text-muted-foreground">In progress now</p>
           </CardContent>
         </Card>
       </div>
@@ -241,7 +196,6 @@ export default function OverviewPage() {
                   <Tooltip />
                   <Bar dataKey="completed" fill="#10b981" name="Completed" />
                   <Bar dataKey="failed" fill="#ef4444" name="Failed" />
-                  <Bar dataKey="interested" fill="#3b82f6" name="Interested" />
                 </BarChart>
               </ResponsiveContainer>
             </div>

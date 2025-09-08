@@ -57,13 +57,7 @@ export interface IStorage {
   isPhoneSuppressed(userId: string, phone: string): Promise<boolean>;
   addSuppression(suppression: InsertSuppression): Promise<Suppression>;
 
-  // Analytics - NEW RESULTS APIs
-  getCampaignSummary(campaignId: string | null, userId: string, from?: Date, to?: Date): Promise<any>;
-  getCampaignTimeseries(campaignId: string | null, userId: string, from?: Date, to?: Date, interval?: string): Promise<any>;
-  getCallsPaginated(userId: string, campaignId?: string, search?: string, page?: number, limit?: number): Promise<{ calls: any[], total: number }>;
-  getCallById(id: string, userId: string): Promise<Call | undefined>;
-  
-  // Legacy analytics (keep for compatibility)
+  // Analytics
   getCampaignStats(campaignId: string): Promise<any>;
   getUserStats(userId: string): Promise<any>;
 }
@@ -129,45 +123,8 @@ class MemoryStorage implements IStorage {
     }
   ];
   
-  private callJobsList: CallJob[] = [
-    {
-      id: 'b2ece443-013d-4c60-9f7a-c6f6e15efbca',
-      campaignId: 'campaign_1',
-      leadId: 'lead_1', 
-      status: 'completed',
-      attempts: 1,
-      lastError: null,
-      scheduledAt: new Date('2025-01-08T08:50:00.000Z'),
-      createdAt: new Date('2025-01-08T08:50:00.000Z'),
-      updatedAt: new Date('2025-01-08T08:52:15.000Z')
-    }
-  ];
-  private callsList: Call[] = [
-    // Add sample call data with analytics fields
-    {
-      id: 'call_001',
-      jobId: 'b2ece443-013d-4c60-9f7a-c6f6e15efbca',
-      twilioCallSid: 'CA123456789',
-      elevenLabsConversationId: 'conv_6401k4m8a2d5frzt4xes38xsmq0d',
-      // Analytics fields
-      conversationId: 'conv_6401k4m8a2d5frzt4xes38xsmq0d',
-      agentSessionId: 'sess_abc123',
-      costCents: 25, // 2.5 cents
-      currency: 'USD',
-      durationSeconds: 104,
-      summary: 'Interested prospect, requested callback for tomorrow.',
-      // Existing fields
-      startedAt: new Date('2025-01-08T08:50:31.000Z'),
-      endedAt: new Date('2025-01-08T08:52:15.000Z'),
-      outcome: 'completed',
-      recordingUrl: null,
-      transcriptText: 'Hello, this is Sarah from DialFlow AI. I hope you\'re having a great day. I\'m calling to discuss some exciting opportunities that might be a good fit for you. Would you have a few minutes to chat?\n\nProspect: Hi Sarah, I have a few minutes. What kind of opportunities?\n\nSarah: I\'m reaching out because you might be interested in our real estate investment opportunities. Based on your profile, you seem like someone who values smart financial decisions.\n\nProspect: That sounds interesting! Can you tell me more?\n\nSarah: Absolutely! We have several properties in high-growth areas. Would you prefer I call you back tomorrow at a better time to discuss the details?\n\nProspect: Yes, that would be perfect. Can you call me around 2 PM?\n\nSarah: Perfect! I\'ll call you tomorrow at 2 PM. Thank you for your time today!\n\nProspect: Thank you, Sarah. Talk to you tomorrow!',
-      disposition: 'interested',
-      duration: 104, // seconds - legacy field
-      cost: '$0.025', // legacy field
-      createdAt: new Date('2025-01-08T08:50:31.000Z')
-    }
-  ];
+  private callJobsList: CallJob[] = [];
+  private callsList: Call[] = [];
   private suppressionList: Suppression[] = [];
 
   async getUser(id: string): Promise<UserApp | undefined> {
@@ -398,174 +355,6 @@ class MemoryStorage implements IStorage {
       totalCampaigns: userCampaigns.length,
       activeCampaigns: activeCampaigns.length
     };
-  }
-
-  // NEW RESULTS API METHODS
-  async getCampaignSummary(campaignId: string | null, userId: string, from?: Date, to?: Date): Promise<any> {
-    // Filter calls by user and campaign
-    let calls = this.callsList.filter(call => {
-      const job = this.callJobsList.find(j => j.id === call.jobId);
-      if (!job) return false;
-      
-      const campaign = this.campaignsList.find(c => c.id === job.campaignId);
-      if (!campaign || campaign.userId !== userId) return false;
-      
-      if (campaignId && job.campaignId !== campaignId) return false;
-      
-      // Date filtering
-      if (from && call.startedAt && new Date(call.startedAt) < from) return false;
-      if (to && call.startedAt && new Date(call.startedAt) > to) return false;
-      
-      return true;
-    });
-
-    const totalCalls = calls.length;
-    const completed = calls.filter(c => c.outcome === 'completed').length;
-    const failed = calls.filter(c => c.outcome === 'failed').length;
-    const noAnswer = calls.filter(c => c.outcome === 'no-answer').length;
-    const voicemail = calls.filter(c => c.disposition === 'voicemail').length;
-    const busy = calls.filter(c => c.outcome === 'busy').length;
-
-    const dispositions = {
-      interested: calls.filter(c => c.disposition === 'interested').length,
-      callback: calls.filter(c => c.disposition === 'callback').length,
-      not_interested: calls.filter(c => c.disposition === 'not_interested').length,
-      voicemail: voicemail,
-      bad_number: calls.filter(c => c.disposition === 'bad_number').length
-    };
-
-    const answeredCalls = completed + failed; // calls that connected
-    const answerRate = answeredCalls > 0 ? (completed / (answeredCalls + noAnswer + busy)) : 0;
-    const interestedRate = completed > 0 ? (dispositions.interested / completed) : 0;
-    
-    const avgDuration = calls
-      .filter(c => c.durationSeconds && c.durationSeconds > 0)
-      .reduce((sum, c) => sum + (c.durationSeconds || 0), 0) / Math.max(1, calls.filter(c => c.durationSeconds).length);
-
-    return {
-      calls: {
-        total: totalCalls,
-        completed,
-        failed,
-        no_answer: noAnswer,
-        voicemail
-      },
-      dispositions,
-      answer_rate: answerRate,
-      avg_duration_seconds: Math.round(avgDuration || 0),
-      interested_rate: interestedRate
-    };
-  }
-
-  async getCampaignTimeseries(campaignId: string | null, userId: string, from?: Date, to?: Date, interval = 'day'): Promise<any> {
-    // Filter calls by user and campaign
-    let calls = this.callsList.filter(call => {
-      const job = this.callJobsList.find(j => j.id === call.jobId);
-      if (!job) return false;
-      
-      const campaign = this.campaignsList.find(c => c.id === job.campaignId);
-      if (!campaign || campaign.userId !== userId) return false;
-      
-      if (campaignId && job.campaignId !== campaignId) return false;
-      
-      // Date filtering
-      if (from && call.startedAt && new Date(call.startedAt) < from) return false;
-      if (to && call.startedAt && new Date(call.startedAt) > to) return false;
-      
-      return call.startedAt; // Only include calls with startedAt
-    });
-
-    // Group by day/hour/etc
-    const buckets = new Map();
-    
-    calls.forEach(call => {
-      if (!call.startedAt) return;
-      
-      const date = new Date(call.startedAt);
-      let key: string;
-      
-      if (interval === 'hour') {
-        key = date.toISOString().substring(0, 13) + ':00:00.000Z';
-      } else {
-        key = date.toISOString().substring(0, 10) + 'T00:00:00.000Z';
-      }
-      
-      if (!buckets.has(key)) {
-        buckets.set(key, { ts: key, completed: 0, failed: 0, voicemail: 0, interested: 0 });
-      }
-      
-      const bucket = buckets.get(key);
-      if (call.outcome === 'completed') bucket.completed++;
-      if (call.outcome === 'failed') bucket.failed++;
-      if (call.disposition === 'voicemail') bucket.voicemail++;
-      if (call.disposition === 'interested') bucket.interested++;
-    });
-
-    return Array.from(buckets.values()).sort((a, b) => a.ts.localeCompare(b.ts));
-  }
-
-  async getCallsPaginated(userId: string, campaignId?: string, search?: string, page = 1, limit = 50): Promise<{ calls: any[], total: number }> {
-    // Filter calls by user and campaign
-    let filteredCalls = this.callsList.filter(call => {
-      const job = this.callJobsList.find(j => j.id === call.jobId);
-      if (!job) return false;
-      
-      const campaign = this.campaignsList.find(c => c.id === job.campaignId);
-      if (!campaign || campaign.userId !== userId) return false;
-      
-      if (campaignId && job.campaignId !== campaignId) return false;
-      
-      return true;
-    });
-
-    // Add lead and campaign details
-    const callsWithDetails = filteredCalls.map(call => {
-      const job = this.callJobsList.find(j => j.id === call.jobId);
-      const lead = job ? this.leadsList.find(l => l.id === job.leadId) : null;
-      const campaign = job ? this.campaignsList.find(c => c.id === job.campaignId) : null;
-      
-      return {
-        ...call,
-        leadName: lead?.name || 'Unknown',
-        leadPhone: lead?.phone || 'Unknown',
-        campaignName: campaign?.name || 'Unknown'
-      };
-    });
-
-    // Search filtering
-    if (search && search.trim()) {
-      const searchLower = search.toLowerCase();
-      filteredCalls = callsWithDetails.filter(call => 
-        call.leadName?.toLowerCase().includes(searchLower) ||
-        call.leadPhone?.includes(search) ||
-        call.campaignName?.toLowerCase().includes(searchLower)
-      );
-    } else {
-      filteredCalls = callsWithDetails;
-    }
-
-    // Pagination
-    const total = filteredCalls.length;
-    const offset = (page - 1) * limit;
-    const calls = filteredCalls
-      .sort((a, b) => new Date(b.startedAt || b.createdAt).getTime() - new Date(a.startedAt || a.createdAt).getTime())
-      .slice(offset, offset + limit);
-
-    return { calls, total };
-  }
-
-  async getCallById(id: string, userId: string): Promise<Call | undefined> {
-    const call = this.callsList.find(c => c.id === id);
-    if (!call) return undefined;
-
-    // Verify user owns this call
-    const job = this.callJobsList.find(j => j.id === call.jobId);
-    if (!job) return undefined;
-    
-    const campaign = this.campaignsList.find(c => c.id === job.campaignId);
-    if (!campaign || campaign.userId !== userId) return undefined;
-
-    return call;
   }
 }
 

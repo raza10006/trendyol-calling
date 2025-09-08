@@ -16,7 +16,7 @@ import {
 import { ago } from '@/lib/date';
 
 export default function ResultsPage() {
-  const [selectedCampaign, setSelectedCampaign] = useState<string | null>(null);
+  const [selectedCampaign, setSelectedCampaign] = useState<string>('all');
   const [dateRange, setDateRange] = useState<string>('7d');
 
   // Fetch campaigns for filter
@@ -25,112 +25,40 @@ export default function ResultsPage() {
     enabled: true
   });
 
-  // Calculate date range for API calls
-  const getDateRange = () => {
-    const now = new Date();
-    let from: Date;
-    
-    switch (dateRange) {
-      case '7d':
-        from = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
-        break;
-      case '30d':
-        from = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
-        break;
-      case '90d':
-        from = new Date(now.getTime() - 90 * 24 * 60 * 60 * 1000);
-        break;
-      default:
-        from = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
-    }
-    
-    return { from: from.toISOString(), to: now.toISOString() };
-  };
+  // Mock aggregated data (in real app, this would come from API)
+  const dispositionsData = [
+    { name: 'Interested', value: 35, color: '#10b981' },
+    { name: 'Callback', value: 22, color: '#3b82f6' },
+    { name: 'Not Interested', value: 28, color: '#ef4444' },
+    { name: 'Voicemail', value: 12, color: '#f59e0b' },
+    { name: 'Bad Number', value: 3, color: '#6b7280' },
+  ];
 
-  const { from, to } = getDateRange();
+  const hourlyData = [
+    { hour: '9AM', calls: 12 },
+    { hour: '10AM', calls: 18 },
+    { hour: '11AM', calls: 22 },
+    { hour: '12PM', calls: 15 },
+    { hour: '1PM', calls: 8 },
+    { hour: '2PM', calls: 25 },
+    { hour: '3PM', calls: 28 },
+    { hour: '4PM', calls: 32 },
+    { hour: '5PM', calls: 20 },
+  ];
 
-  // Real API calls for analytics data
-  const { data: summary, isLoading: summaryLoading } = useQuery({
-    queryKey: ['/api/results/summary', selectedCampaign, from, to],
-    queryFn: async (): Promise<any> => {
-      const params = new URLSearchParams();
-      if (selectedCampaign && selectedCampaign !== 'all') params.append('campaignId', selectedCampaign);
-      params.append('from', from);
-      params.append('to', to);
-      
-      const response = await fetch(`/api/results/summary?${params}`, {
-        headers: { 'Authorization': 'Bearer dev-token' }
-      });
-      if (!response.ok) throw new Error('Failed to fetch summary');
-      return response.json();
-    }
-  });
+  const dailyTrendData = [
+    { day: 'Mon', answered: 45, failed: 12 },
+    { day: 'Tue', answered: 52, failed: 8 },
+    { day: 'Wed', answered: 38, failed: 15 },
+    { day: 'Thu', answered: 62, failed: 6 },
+    { day: 'Fri', answered: 58, failed: 10 },
+    { day: 'Sat', answered: 35, failed: 8 },
+    { day: 'Sun', answered: 42, failed: 12 },
+  ];
 
-  const { data: timeseriesData, isLoading: timeseriesLoading } = useQuery({
-    queryKey: ['/api/results/timeseries', selectedCampaign, from, to, 'day'],
-    queryFn: async (): Promise<any> => {
-      const params = new URLSearchParams();
-      if (selectedCampaign && selectedCampaign !== 'all') params.append('campaignId', selectedCampaign);
-      params.append('from', from);
-      params.append('to', to);
-      params.append('interval', 'day');
-      
-      const response = await fetch(`/api/results/timeseries?${params}`, {
-        headers: { 'Authorization': 'Bearer dev-token' }
-      });
-      if (!response.ok) throw new Error('Failed to fetch timeseries');
-      return response.json();
-    }
-  });
-
-  const { data: hourlyTimeseries } = useQuery({
-    queryKey: ['/api/results/timeseries', selectedCampaign, from, to, 'hour'],
-    queryFn: async (): Promise<any> => {
-      const params = new URLSearchParams();
-      if (selectedCampaign && selectedCampaign !== 'all') params.append('campaignId', selectedCampaign);
-      params.append('from', from);
-      params.append('to', to);
-      params.append('interval', 'hour');
-      
-      const response = await fetch(`/api/results/timeseries?${params}`, {
-        headers: { 'Authorization': 'Bearer dev-token' }
-      });
-      if (!response.ok) throw new Error('Failed to fetch hourly timeseries');
-      return response.json();
-    }
-  });
-
-  // Transform API data for charts
-  const dispositionsData = summary ? [
-    { name: 'Interested', value: summary.dispositions.interested, color: '#10b981' },
-    { name: 'Callback', value: summary.dispositions.callback, color: '#3b82f6' },
-    { name: 'Not Interested', value: summary.dispositions.not_interested, color: '#ef4444' },
-    { name: 'Voicemail', value: summary.dispositions.voicemail, color: '#f59e0b' },
-    { name: 'Bad Number', value: summary.dispositions.bad_number, color: '#6b7280' },
-  ] : [];
-
-  const dailyTrendData = timeseriesData ? timeseriesData.map((item: any) => ({
-    day: new Date(item.ts).toLocaleDateString('en-US', { weekday: 'short' }),
-    date: item.ts,
-    completed: item.completed,
-    failed: item.failed,
-    interested: item.interested
-  })) : [];
-
-  const hourlyData = hourlyTimeseries ? hourlyTimeseries.map((item: any) => ({
-    hour: new Date(item.ts).toLocaleTimeString('en-US', { hour: 'numeric', hour12: true }),
-    calls: item.completed + item.failed,
-    completed: item.completed,
-    failed: item.failed
-  })) : [];
-
-  // Calculate metrics from real data
-  const totalCalls = summary?.calls.total || 0;
-  const answerRate = summary ? (summary.answer_rate * 100).toFixed(1) : '0.0';
-  const avgCallLength = summary?.avg_duration_seconds 
-    ? `${Math.floor(summary.avg_duration_seconds / 60)}:${(summary.avg_duration_seconds % 60).toString().padStart(2, '0')}`
-    : '0:00';
-  const conversionRate = summary ? (summary.interested_rate * 100).toFixed(1) : '0.0';
+  const totalCalls = dispositionsData.reduce((sum, item) => sum + item.value, 0);
+  const answerRate = ((totalCalls - dispositionsData.find(d => d.name === 'Bad Number')!.value) / totalCalls * 100).toFixed(1);
+  const avgCallLength = '2:34'; // Mock data
 
   return (
     <div className="space-y-6">
@@ -142,13 +70,13 @@ export default function ResultsPage() {
         </div>
         <div className="flex items-center space-x-3">
           <select 
-            value={selectedCampaign || 'all'}
-            onChange={(e) => setSelectedCampaign(e.target.value === 'all' ? null : e.target.value)}
+            value={selectedCampaign}
+            onChange={(e) => setSelectedCampaign(e.target.value)}
             className="border border-gray-300 rounded-md px-3 py-1 text-sm"
             data-testid="select-campaign"
           >
             <option value="all">All Campaigns</option>
-            {(campaigns as any[]).map((campaign: any) => (
+            {campaigns.map((campaign: any) => (
               <option key={campaign.id} value={campaign.id}>
                 {campaign.name}
               </option>
@@ -176,12 +104,8 @@ export default function ResultsPage() {
             <Phone className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold" data-testid="metric-total-calls">
-              {summaryLoading ? '...' : totalCalls}
-            </div>
-            <p className="text-xs text-muted-foreground">
-              {summary ? `${summary.calls.completed} completed, ${summary.calls.failed} failed` : 'Loading...'}
-            </p>
+            <div className="text-2xl font-bold">{totalCalls}</div>
+            <p className="text-xs text-muted-foreground">+12% from last period</p>
           </CardContent>
         </Card>
 
@@ -191,12 +115,8 @@ export default function ResultsPage() {
             <TrendingUp className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold" data-testid="metric-answer-rate">
-              {summaryLoading ? '...' : `${answerRate}%`}
-            </div>
-            <p className="text-xs text-muted-foreground">
-              {summary ? `${summary.calls.completed} of ${summary.calls.total} connected` : 'Loading...'}
-            </p>
+            <div className="text-2xl font-bold">{answerRate}%</div>
+            <p className="text-xs text-muted-foreground">+3.2% from last period</p>
           </CardContent>
         </Card>
 
@@ -206,12 +126,8 @@ export default function ResultsPage() {
             <Clock className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold" data-testid="metric-avg-duration">
-              {summaryLoading ? '...' : avgCallLength}
-            </div>
-            <p className="text-xs text-muted-foreground">
-              {summary ? `Average call duration` : 'Loading...'}
-            </p>
+            <div className="text-2xl font-bold">{avgCallLength}</div>
+            <p className="text-xs text-muted-foreground">+15s from last period</p>
           </CardContent>
         </Card>
 
@@ -221,12 +137,10 @@ export default function ResultsPage() {
             <BarChart3 className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold" data-testid="metric-conversion-rate">
-              {summaryLoading ? '...' : `${conversionRate}%`}
+            <div className="text-2xl font-bold">
+              {((dispositionsData.find(d => d.name === 'Interested')!.value / totalCalls) * 100).toFixed(1)}%
             </div>
-            <p className="text-xs text-muted-foreground">
-              {summary ? `${summary.dispositions.interested} interested of ${summary.calls.completed} completed` : 'Loading...'}
-            </p>
+            <p className="text-xs text-muted-foreground">+2.1% from last period</p>
           </CardContent>
         </Card>
       </div>
@@ -241,36 +155,22 @@ export default function ResultsPage() {
           <CardContent>
             <div className="h-80">
               <ResponsiveContainer width="100%" height="100%">
-                {summaryLoading ? (
-                  <div className="flex items-center justify-center h-full">
-                    <div className="animate-pulse text-gray-500">Loading disposition data...</div>
-                  </div>
-                ) : dispositionsData.length > 0 ? (
-                  <PieChart>
-                    <Pie
-                      data={dispositionsData}
-                      cx="50%"
-                      cy="50%"
-                      innerRadius={60}
-                      outerRadius={120}
-                      paddingAngle={2}
-                      dataKey="value"
-                    >
-                      {dispositionsData.map((entry, index) => (
-                        <Cell key={`cell-${index}`} fill={entry.color} />
-                      ))}
-                    </Pie>
-                    <Tooltip />
-                  </PieChart>
-                ) : (
-                  <div className="flex items-center justify-center h-full text-gray-500">
-                    <div className="text-center">
-                      <Phone className="h-12 w-12 mx-auto mb-2 opacity-50" />
-                      <p>No call data available</p>
-                      <p className="text-xs">Start a campaign to see results</p>
-                    </div>
-                  </div>
-                )}
+                <PieChart>
+                  <Pie
+                    data={dispositionsData}
+                    cx="50%"
+                    cy="50%"
+                    innerRadius={60}
+                    outerRadius={120}
+                    paddingAngle={2}
+                    dataKey="value"
+                  >
+                    {dispositionsData.map((entry, index) => (
+                      <Cell key={`cell-${index}`} fill={entry.color} />
+                    ))}
+                  </Pie>
+                  <Tooltip />
+                </PieChart>
               </ResponsiveContainer>
             </div>
             <div className="grid grid-cols-2 gap-2 mt-4">
@@ -297,21 +197,14 @@ export default function ResultsPage() {
           <CardContent>
             <div className="h-80">
               <ResponsiveContainer width="100%" height="100%">
-                {timeseriesLoading ? (
-                  <div className="flex items-center justify-center h-full">
-                    <div className="animate-pulse text-gray-500">Loading chart data...</div>
-                  </div>
-                ) : (
-                  <BarChart data={dailyTrendData}>
-                    <CartesianGrid strokeDasharray="3 3" />
-                    <XAxis dataKey="day" />
-                    <YAxis />
-                    <Tooltip />
-                    <Bar dataKey="completed" fill="#10b981" name="Completed" />
-                    <Bar dataKey="failed" fill="#ef4444" name="Failed" />
-                    <Bar dataKey="interested" fill="#3b82f6" name="Interested" />
-                  </BarChart>
-                )}
+                <BarChart data={dailyTrendData}>
+                  <CartesianGrid strokeDasharray="3 3" />
+                  <XAxis dataKey="day" />
+                  <YAxis />
+                  <Tooltip />
+                  <Bar dataKey="answered" fill="#10b981" name="Answered" />
+                  <Bar dataKey="failed" fill="#ef4444" name="Failed" />
+                </BarChart>
               </ResponsiveContainer>
             </div>
           </CardContent>
@@ -353,7 +246,7 @@ export default function ResultsPage() {
         </CardHeader>
         <CardContent>
           <div className="space-y-4">
-            {(campaigns as any[]).slice(0, 5).map((campaign: any, index: number) => (
+            {campaigns.slice(0, 5).map((campaign: any, index: number) => (
               <div key={campaign.id} className="flex items-center justify-between p-3 border rounded-lg">
                 <div className="flex items-center space-x-3">
                   <div className="flex items-center justify-center w-8 h-8 bg-blue-100 text-blue-600 rounded-full text-sm font-medium">
