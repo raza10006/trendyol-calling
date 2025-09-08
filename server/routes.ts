@@ -218,8 +218,87 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // ElevenLabs webhook endpoint
+  // ENHANCED: Twilio Status Webhook 
+  app.post("/api/webhooks/twilio-status", async (req, res) => {
+    const ANALYTICS_ENABLED = process.env.RESULTS_ANALYTICS_ENABLED === 'true';
+    
+    try {
+      const { CallSid, CallStatus, CallDuration, RecordingUrl, From, To } = req.body;
+      
+      console.log('📞 Twilio status webhook:', { CallSid, CallStatus, CallDuration });
+
+      // Find call by Twilio SID
+      const calls = await storage.getCallsWithDetails('user_123'); // Get all calls to find matching one
+      const call = calls.find(c => c.twilioCallSid === CallSid);
+      
+      if (!call) {
+        console.warn('⚠️ No call found for Twilio SID:', CallSid);
+        return res.json({ success: true }); // Acknowledge but ignore
+      }
+
+      // Process terminal call statuses
+      if (['completed', 'busy', 'no-answer', 'failed', 'canceled'].includes(CallStatus)) {
+        const updates: any = {};
+        
+        // Set ended time if not already set
+        if (!call.endedAt) {
+          updates.endedAt = new Date();
+        }
+        
+        // Calculate duration from Twilio data or timestamps  
+        if (ANALYTICS_ENABLED) {
+          if (CallDuration) {
+            updates.durationSeconds = parseInt(CallDuration);
+          } else if (call.startedAt && updates.endedAt) {
+            updates.durationSeconds = Math.round((updates.endedAt.getTime() - new Date(call.startedAt).getTime()) / 1000);
+          }
+        }
+        
+        // Map Twilio status to outcome (don't overwrite existing specific outcomes)
+        if (!call.outcome || call.outcome === 'in_progress' || call.outcome === 'dialing') {
+          switch (CallStatus) {
+            case 'completed':
+              updates.outcome = 'completed';
+              break;
+            case 'busy':
+              updates.outcome = 'busy';
+              break;
+            case 'no-answer':
+              updates.outcome = 'no-answer';
+              break;
+            case 'failed':
+            case 'canceled':
+              updates.outcome = 'failed';
+              break;
+          }
+        }
+        
+        // Persist recording URL if available
+        if (RecordingUrl) {
+          updates.recordingUrl = RecordingUrl;
+        }
+        
+        await storage.updateCall(call.id, updates);
+        
+        // Update related call job to completed for terminal states
+        if (call.jobId) {
+          await storage.updateCallJob(call.jobId, { status: 'completed' });
+        }
+        
+        console.log('✅ Call updated from Twilio status:', CallSid, CallStatus);
+      }
+
+      res.json({ success: true });
+    } catch (error) {
+      console.error('❌ Twilio webhook error:', error);
+      res.status(500).json({ error: 'Internal server error' });
+    }
+  });
+
+  // ENHANCED: ElevenLabs Agent Events Webhook with Analytics
   app.post("/api/webhooks/agent-events", async (req, res) => {
+    const ANALYTICS_ENABLED = process.env.RESULTS_ANALYTICS_ENABLED === 'true';
+    
     try {
       const signature = req.headers['elevenlabs-signature'] as string;
       const webhookSecret = process.env.ELEVENLABS_WEBHOOK_SECRET;
@@ -241,10 +320,33 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const event = req.body;
-      console.log('🔔 ElevenLabs webhook event:', event.type, event);
+      
+      if (ANALYTICS_ENABLED) {
+        console.log('🔔 ElevenLabs webhook event:', event.type, JSON.stringify(event).substring(0, 500));
+      } else {
+        console.log('🔔 ElevenLabs webhook event:', event.type, event.conversation_id);
+      }
 
-      // Process different event types
+      // Process different event types with enhanced analytics
       switch (event.type) {
+        case 'session.started':
+          await handleSessionStarted(event);
+          break;
+        case 'session.ended':
+          await handleSessionEnded(event);
+          break;
+        case 'transcript.partial':
+          if (ANALYTICS_ENABLED) {
+            await handleTranscriptPartial(event);
+          }
+          break;
+        case 'transcript.final':
+          await handleTranscriptFinal(event);
+          break;
+        case 'tool.invocation':
+          await handleToolInvocation(event);
+          break;
+        // Legacy event types (keep for compatibility)
         case 'conversation.started':
           await handleConversationStarted(event);
           break;
@@ -265,16 +367,153 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // ENHANCED WEBHOOK HANDLERS WITH ANALYTICS
+
+  // In-memory transcript buffer for partial updates
+  const transcriptBuffer = new Map<string, string>();
+
+  async function handleSessionStarted(event: any) {
+    try {
+      const conversationId = event.conversation_id || event.agent_session_id;
+      console.log('🚀 ElevenLabs session started:', conversationId);
+      
+      const updates: any = {
+        startedAt: new Date(),
+        outcome: 'in_progress'
+      };
+      
+      // Enhanced analytics fields
+      if (process.env.RESULTS_ANALYTICS_ENABLED === 'true') {
+        updates.agentSessionId = event.agent_session_id;
+        updates.conversationId = event.conversation_id;
+      }
+      
+      await storage.updateCallByConversationId(conversationId, updates);
+      console.log('✅ Call record updated for session start');
+    } catch (error) {
+      console.error('❌ Error handling session started:', error);
+    }
+  }
+
+  async function handleSessionEnded(event: any) {
+    try {
+      const conversationId = event.conversation_id || event.agent_session_id;
+      console.log('🏁 ElevenLabs session ended:', conversationId);
+      
+      const updates: any = {
+        endedAt: new Date(),
+        outcome: event.outcome || 'completed'
+      };
+      
+      // Enhanced analytics
+      if (process.env.RESULTS_ANALYTICS_ENABLED === 'true') {
+        if (event.duration_seconds) updates.durationSeconds = event.duration_seconds;
+        if (event.cost_cents) updates.costCents = event.cost_cents;
+        if (event.currency) updates.currency = event.currency;
+        if (event.summary) updates.summary = event.summary;
+        
+        // Get final transcript from buffer or event
+        const bufferedTranscript = transcriptBuffer.get(conversationId);
+        updates.transcriptText = event.transcript || bufferedTranscript || null;
+        
+        // Clean up buffer
+        transcriptBuffer.delete(conversationId);
+      }
+      
+      // Set default disposition if none exists
+      if (!event.disposition) {
+        if (event.outcome === 'voicemail') {
+          updates.disposition = 'voicemail';
+        } else if (!updates.disposition) {
+          updates.disposition = 'not_interested'; // Default only if no disposition set
+        }
+      }
+      
+      await storage.updateCallByConversationId(conversationId, updates);
+      console.log('✅ Call record updated for session end');
+    } catch (error) {
+      console.error('❌ Error handling session ended:', error);
+    }
+  }
+
+  async function handleTranscriptPartial(event: any) {
+    try {
+      const conversationId = event.conversation_id || event.agent_session_id;
+      
+      // Buffer partial transcripts
+      if (event.text) {
+        const existing = transcriptBuffer.get(conversationId) || '';
+        transcriptBuffer.set(conversationId, existing + event.text + '\n');
+        
+        // Occasionally flush to database (every 500 chars)
+        if (transcriptBuffer.get(conversationId)!.length % 500 < 50) {
+          await storage.updateCallByConversationId(conversationId, {
+            transcriptText: transcriptBuffer.get(conversationId)
+          });
+        }
+      }
+    } catch (error) {
+      console.error('❌ Error handling partial transcript:', error);
+    }
+  }
+
+  async function handleTranscriptFinal(event: any) {
+    try {
+      const conversationId = event.conversation_id || event.agent_session_id;
+      console.log('📝 Final transcript for:', conversationId);
+      
+      // Persist the full final transcript
+      const updates: any = {};
+      
+      if (event.transcript) {
+        updates.transcriptText = event.transcript;
+      } else {
+        // Use buffered content if no final transcript in event
+        const buffered = transcriptBuffer.get(conversationId);
+        if (buffered) updates.transcriptText = buffered;
+      }
+      
+      if (event.summary) updates.summary = event.summary;
+      
+      await storage.updateCallByConversationId(conversationId, updates);
+      
+      // Clean up buffer
+      transcriptBuffer.delete(conversationId);
+      
+      console.log('✅ Final transcript saved');
+    } catch (error) {
+      console.error('❌ Error handling final transcript:', error);
+    }
+  }
+
+  async function handleToolInvocation(event: any) {
+    try {
+      if (event.tool_name === 'mark_disposition' && event.parameters?.disposition) {
+        const conversationId = event.conversation_id || event.agent_session_id;
+        const disposition = event.parameters.disposition;
+        
+        // Validate disposition
+        const validDispositions = ['interested', 'callback', 'not_interested', 'bad_number', 'voicemail'];
+        if (validDispositions.includes(disposition)) {
+          await storage.updateCallByConversationId(conversationId, {
+            disposition: disposition
+          });
+          console.log('✅ Disposition updated:', disposition);
+        }
+      }
+    } catch (error) {
+      console.error('❌ Error handling tool invocation:', error);
+    }
+  }
+
+  // LEGACY HANDLERS (Keep for backward compatibility)
   async function handleConversationStarted(event: any) {
     try {
-      console.log('🚀 Conversation started:', event.conversation_id);
-      
-      // Update call record with conversation ID and start time
-      const call = await storage.updateCallByConversationId(event.conversation_id, {
+      console.log('🚀 Conversation started (legacy):', event.conversation_id);
+      await storage.updateCallByConversationId(event.conversation_id, {
         startedAt: new Date(),
         outcome: 'in_progress'
       });
-      
       console.log('✅ Call record updated for conversation start');
     } catch (error) {
       console.error('❌ Error handling conversation started:', error);
@@ -283,17 +522,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   async function handleConversationEnded(event: any) {
     try {
-      console.log('🏁 Conversation ended:', event.conversation_id);
-      
-      // Update call record with end time and final outcome
-      const call = await storage.updateCallByConversationId(event.conversation_id, {
+      console.log('🏁 Conversation ended (legacy):', event.conversation_id);
+      await storage.updateCallByConversationId(event.conversation_id, {
         endedAt: new Date(),
         outcome: event.outcome || 'completed',
         duration: event.duration,
         cost: event.cost?.toString(),
         transcriptText: event.transcript
       });
-      
       console.log('✅ Call record updated for conversation end');
     } catch (error) {
       console.error('❌ Error handling conversation ended:', error);
@@ -302,15 +538,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   async function handleConversationFailed(event: any) {
     try {
-      console.log('💥 Conversation failed:', event.conversation_id);
-      
-      // Update call record with failure information
-      const call = await storage.updateCallByConversationId(event.conversation_id, {
+      console.log('💥 Conversation failed (legacy):', event.conversation_id);
+      await storage.updateCallByConversationId(event.conversation_id, {
         endedAt: new Date(),
         outcome: 'failed',
         transcriptText: event.error_message
       });
-      
       console.log('✅ Call record updated for conversation failure');
     } catch (error) {
       console.error('❌ Error handling conversation failed:', error);

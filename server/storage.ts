@@ -129,7 +129,19 @@ class MemoryStorage implements IStorage {
     }
   ];
   
-  private callJobsList: CallJob[] = [];
+  private callJobsList: CallJob[] = [
+    {
+      id: 'b2ece443-013d-4c60-9f7a-c6f6e15efbca',
+      campaignId: 'campaign_1',
+      leadId: 'lead_1', 
+      status: 'completed',
+      attempts: 1,
+      lastError: null,
+      scheduledAt: new Date('2025-01-08T08:50:00.000Z'),
+      createdAt: new Date('2025-01-08T08:50:00.000Z'),
+      updatedAt: new Date('2025-01-08T08:52:15.000Z')
+    }
+  ];
   private callsList: Call[] = [
     // Add sample call data with analytics fields
     {
