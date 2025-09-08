@@ -92,7 +92,7 @@ class CallDispatcher {
   }
 
   private async startCall(job: any) {
-    const DEBUG_DIAGNOSTICS = true; // Enable debug for ElevenLabs response
+    const DEBUG_DIAGNOSTICS = process.env.DEBUG_DIAGNOSTICS === 'true';
     
     console.log(`🚀 Starting REAL ElevenLabs call for job: ${job.id}`);
     
@@ -194,12 +194,13 @@ class CallDispatcher {
 
       const responseText = await response.text();
       
-      console.log('🎙️ ElevenLabs API FULL RESPONSE:', {
-        status: response.status,
-        ok: response.ok,
-        headers: Object.fromEntries(response.headers.entries()),
-        body: responseText
-      });
+      if (DEBUG_DIAGNOSTICS) {
+        console.log('🎙️ ElevenLabs API response:', {
+          status: response.status,
+          ok: response.ok,
+          body: responseText.substring(0, 200)
+        });
+      }
 
       if (!response.ok) {
         const error = `HTTP ${response.status}: ${responseText}`;
@@ -213,13 +214,15 @@ class CallDispatcher {
       }
 
       const result = JSON.parse(responseText);
-      console.log('📋 Parsed ElevenLabs result:', result);
       
       // Check for different possible response fields
       const conversationId = result.conversation_id || result.conversationId || result.id || result.call_id;
 
       if (!conversationId) {
-        console.error('❌ No conversation ID found in response. Available fields:', Object.keys(result));
+        if (DEBUG_DIAGNOSTICS) {
+          console.error('❌ No conversation ID found in response. Available fields:', Object.keys(result));
+          console.error('Full response:', result);
+        }
         throw new Error('No conversation_id in ElevenLabs response');
       }
 
