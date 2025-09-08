@@ -1,0 +1,149 @@
+Replit — Diagnose & Fix “no calls / no ElevenLabs usage”
+
+We’re seeing calls listed in the UI, but no real dials and no ElevenLabs usage. Implement the following in order and pause with logs + screenshots.
+
+0) Add a DEBUG flag
+
+Add DEBUG_DIAGNOSTICS=true to env (and read it in server).
+
+When true, log request/response for Twilio and ElevenLabs (status, URL, truncated body).
+
+1) Create a diagnostics endpoint
+
+Add GET /api/debug/diagnostics that returns JSON with:
+
+env: presence (true/false, don’t echo secrets) for SUPABASE_URL, TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, ELEVENLABS_API_KEY, ELEVENLABS_AGENT_ID.
+
+twilio:
+
+canFetchAccount: attempt twilio.api.v2010.accounts(TWILIO_ACCOUNT_SID).fetch() → status ok/err.
+
+outboundPermissions: try a test call (see §2) in dry-run first.
+
+elevenlabs:
+
+canAuth: simple GET or HEAD against ElevenLabs API root (or /v1) with API key to confirm 200/401.
+
+webhooks:
+
+agentEventsUrl: current public URL we expect: …/api/webhooks/agent-events.
+
+dispatcher: counts of pending/dialing/live, next eligible job window, any per-campaign cap reached.
+
+2) Twilio sanity check – place a direct test call (no ElevenLabs)
+
+Add POST /api/debug/twilio-test-call (auth required) that takes {to} and places a basic Twilio call using TwiML that says a short message. Implementation:
+
+Use from: the user’s allocated Twilio number (or a default env TWILIO_TEST_FROM if user has none). If neither is available, return a clear error.
+
+Use a TwiML bin body inline:
+
+<Response>
+  <Say voice="alice">This is a DialFlow test call from Twilio. If you can hear this, outbound is working.</Say>
+</Response>
+
+
+Log the Call SID and return {sid, statusUrl}.
+
+If this fails, return exact Twilio error code/message in JSON so we can see whether it’s unverified call, geo permissions, or invalid from.
+
+3) ElevenLabs start-call: verify we are actually calling the API
+
+In the dispatcher’s start call function:
+
+Before calling ElevenLabs, log:
+
+agent_id, to, from, campaign_id, job_id.
+
+After the HTTP call, log:
+
+HTTP status, response body (truncate).
+
+If status ≥ 400, persist call_jobs.last_error with the actual error text and set job back to pending with backoff.
+
+Return the provider session id exactly as provided by ElevenLabs and store it in calls.provider_session_id.
+
+Make sure the URL path is the intended ElevenLabs agent call endpoint (do not leave as a placeholder). If we have a stub, replace with a real POST.
+
+4) Phone format guard before dialing
+
+Ensure all to numbers are E.164 (+15551234567).
+
+If not, block the job and set failed with last_error="invalid_e164".
+
+In the UI (Campaigns / Queue), show a red chip “Invalid number” for failed jobs due to format.
+
+5) Webhooks correctness
+
+Confirm the ElevenLabs webhook target is exactly:
+
+https://dialflow-ai.replit.app/api/webhooks/agent-events
+
+
+In /api/webhooks/agent-events:
+
+Log the first 200 chars of the payload and the eventType.
+
+If a signing secret env ELEVENLABS_WEBHOOK_SECRET is present, verify it (otherwise warn but continue).
+
+In /api/webhooks/twilio-status:
+
+Log CallSid, CallStatus, From, To.
+
+Map statuses to outcomes exactly once; avoid double-finalizing.
+
+6) UI: add a Diagnostics panel
+
+Create /app/settings#diagnostics card that calls /api/debug/diagnostics and shows:
+
+Green/Red indicators for env presence.
+
+Buttons:
+
+Run Twilio Test Call → calls /api/debug/twilio-test-call with the logged-in user’s phone (input field).
+
+Ping ElevenLabs → re-hits the diagnostics GET.
+
+If dispatcher shows 0 eligible jobs but you expect calls, print a hint:
+
+“No eligible jobs: check calling window, campaign paused, or all leads suppressed/invalid.”
+
+7) Dispatcher visibility & errors to UI
+
+On job failure, surface last_error into Campaign → Queue and History tables with a tooltip.
+
+Add a small “Recent errors” list in /app/overview when DEBUG_DIAGNOSTICS=true.
+
+8) Common Twilio blockers – auto checks
+
+In diagnostics response include explicit checks and messages for:
+
+No FROM number (user not allocated a Twilio number).
+
+Trial account unverified TO (Twilio throws error 21219 / 21421 → show guidance).
+
+Geo permission disabled (outbound to target country off).
+
+Caller ID compliance (CNAM/brand may be needed in some regions; just print hint).
+
+9) Common ElevenLabs blockers – auto checks
+
+If ElevenLabs auth ping returns 401/403 → report “Invalid ELEVENLABS_API_KEY”.
+
+If start-call returns 400/404 → print “Invalid agent_id or endpoint; verify ELEVENLABS_AGENT_ID and API route.”
+
+If webhook never hits in 5 min after start → print hint to recheck webhook path & firewall.
+
+10) Acceptance – provide evidence
+
+Paste the JSON payload from /api/debug/diagnostics.
+
+Paste logs of:
+
+Successful Twilio test call SID.
+
+ElevenLabs start-call HTTP status + session id OR error text if any.
+
+Screenshot of Settings → Diagnostics with greens.
+
+Screenshot of a campaign queue showing either live calls or clear last_error messages per job.

@@ -2,6 +2,15 @@ import { storage } from './storage';
 import type { CallJob, InsertCall } from '@shared/schema';
 import twilio from 'twilio';
 
+// Phone format validation
+function normalizePhone(phone: string): string {
+  const cleaned = phone.replace(/[^\d+]/g, '');
+  if (cleaned.startsWith('+')) return cleaned;
+  if (cleaned.length === 10) return `+1${cleaned}`;
+  if (cleaned.length === 11 && cleaned.startsWith('1')) return `+${cleaned}`;
+  return cleaned.startsWith('+') ? cleaned : `+${cleaned}`;
+}
+
 // Dispatcher singleton for call orchestration
 class CallDispatcher {
   private isRunning = false;
@@ -83,7 +92,9 @@ class CallDispatcher {
   }
 
   private async startCall(job: any) {
-    console.log(`🚀 Starting call for job: ${job.id}`);
+    const DEBUG_DIAGNOSTICS = process.env.DEBUG_DIAGNOSTICS === 'true';
+    
+    console.log(`🚀 Starting REAL ElevenLabs call for job: ${job.id}`);
     
     // Update job to dialing
     await storage.updateCallJob(job.id, {
@@ -91,33 +102,145 @@ class CallDispatcher {
       attempts: job.attempts + 1
     });
 
-    // Create call record immediately for demo purposes
-    const callRecord = await storage.createCall({
-      jobId: job.id,
-      twilioCallSid: null,
-      elevenLabsConversationId: `demo-${Date.now()}`,
-      startedAt: new Date(),
-      endedAt: null,
-      outcome: 'in_progress',
-      recordingUrl: null,
-      transcriptText: `Call in progress for job ${job.id}`,
-      disposition: null,
-      duration: Math.floor(Math.random() * 120) + 30, // Demo: 30-150 seconds
-      cost: (Math.random() * 0.50 + 0.10).toFixed(2) // Demo: $0.10-$0.60
-    });
+    try {
+      // Get job details
+      const campaign = await storage.getCampaignById(job.campaignId, job.userId);
+      const lead = await storage.getLeadById(job.leadId, job.userId);
+      const user = await storage.getUser(job.userId);
 
-    console.log(`✅ Call record created: ${callRecord.id}`);
-    
-    // Update call job to completed 
-    setTimeout(async () => {
-      await storage.updateCallJob(job.id, { status: 'completed' });
-      await storage.updateCall(callRecord.id, {
-        outcome: 'completed',
-        endedAt: new Date(),
-        disposition: 'interested'
+      if (!campaign || !lead || !user) {
+        throw new Error('Missing job details - campaign, lead, or user not found');
+      }
+
+      // Validate phone format
+      const toNumber = normalizePhone(lead.phone);
+      if (!toNumber.match(/^\+\d{10,15}$/)) {
+        await storage.updateCallJob(job.id, { 
+          status: 'failed',
+          lastError: 'invalid_e164'
+        });
+        return;
+      }
+
+      const fromNumber = user.twilioPhone;
+      if (!fromNumber) {
+        await storage.updateCallJob(job.id, { 
+          status: 'failed',
+          lastError: 'no_from_number'
+        });
+        return;
+      }
+
+      const agentId = campaign.agentPresetId || process.env.ELEVENLABS_AGENT_ID;
+      if (!agentId) {
+        await storage.updateCallJob(job.id, { 
+          status: 'failed',
+          lastError: 'no_agent_id'
+        });
+        return;
+      }
+
+      if (DEBUG_DIAGNOSTICS) {
+        console.log('📋 ElevenLabs call params:', {
+          agent_id: agentId,
+          to: toNumber,
+          from: fromNumber,
+          campaign_id: campaign.id,
+          job_id: job.id
+        });
+      }
+
+      // Call ElevenLabs API
+      const response = await fetch('https://api.elevenlabs.io/v1/convai/conversations', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'xi-api-key': process.env.ELEVENLABS_API_KEY!,
+        },
+        body: JSON.stringify({
+          agent_id: agentId,
+          overrides: {
+            agent: {
+              prompt: {
+                prompt: campaign.systemPrompt || "You are a helpful AI assistant making an outbound call."
+              }
+            }
+          },
+          config_overrides: {
+            call_config: {
+              outbound_number: fromNumber,
+              inbound_number: toNumber,
+            }
+          },
+          callback_url: `${process.env.REPLIT_DOMAINS ? 'https://dialflow-ai.replit.app' : 'http://localhost:5000'}/api/webhooks/agent-events`,
+          metadata: {
+            userId: user.id,
+            campaignId: campaign.id,
+            leadId: lead.id,
+            jobId: job.id
+          }
+        })
       });
-      console.log(`📞 Call completed for job: ${job.id}`);
-    }, 5000); // Complete after 5 seconds for demo
+
+      const responseText = await response.text();
+      
+      if (DEBUG_DIAGNOSTICS) {
+        console.log('🎙️ ElevenLabs API response:', {
+          status: response.status,
+          ok: response.ok,
+          body: responseText.substring(0, 200)
+        });
+      }
+
+      if (!response.ok) {
+        const error = `HTTP ${response.status}: ${responseText}`;
+        await storage.updateCallJob(job.id, { 
+          status: 'pending',
+          lastError: error,
+          nextRetryAt: new Date(Date.now() + 5 * 60 * 1000) // 5 min backoff
+        });
+        console.error('❌ ElevenLabs API error:', error);
+        return;
+      }
+
+      const result = JSON.parse(responseText);
+      const conversationId = result.conversation_id;
+
+      if (!conversationId) {
+        throw new Error('No conversation_id in ElevenLabs response');
+      }
+
+      // Create call record with real ElevenLabs data
+      const callRecord = await storage.createCall({
+        jobId: job.id,
+        twilioCallSid: null,
+        elevenLabsConversationId: conversationId,
+        startedAt: new Date(),
+        endedAt: null,
+        outcome: 'dialing',
+        recordingUrl: null,
+        transcriptText: null,
+        disposition: null,
+        duration: null,
+        cost: null
+      });
+
+      await storage.updateCallJob(job.id, { status: 'dialing' });
+
+      console.log(`✅ Real ElevenLabs call started: ${conversationId}`);
+
+    } catch (error: any) {
+      console.error(`❌ Call failed for job ${job.id}:`, error.message);
+      
+      await storage.updateCallJob(job.id, { 
+        status: 'failed',
+        lastError: error.message
+      });
+
+      if (DEBUG_DIAGNOSTICS) {
+        console.error('Full error:', error);
+      }
+    }
   }
 
   private async getJobDetails(job: any) {

@@ -3,6 +3,7 @@ import { createServer, type Server } from "http";
 import crypto from "crypto";
 import multer from "multer";
 import Papa from "papaparse";
+import twilio from "twilio";
 import { requireAuth, requireActiveSubscription } from "./auth";
 import { dispatcher } from "./dispatcher";
 import { storage } from "./storage";
@@ -50,6 +51,171 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Health check
   app.get("/health", (req, res) => {
     res.json({ status: "ok", timestamp: new Date().toISOString() });
+  });
+
+  // Debug diagnostics endpoint
+  app.get('/api/debug/diagnostics', requireAuth, async (req, res) => {
+    const DEBUG_DIAGNOSTICS = process.env.DEBUG_DIAGNOSTICS === 'true';
+    
+    try {
+      // Environment checks
+      const env = {
+        SUPABASE_URL: !!process.env.SUPABASE_URL,
+        TWILIO_ACCOUNT_SID: !!process.env.TWILIO_ACCOUNT_SID,
+        TWILIO_AUTH_TOKEN: !!process.env.TWILIO_AUTH_TOKEN,
+        ELEVENLABS_API_KEY: !!process.env.ELEVENLABS_API_KEY,
+        ELEVENLABS_AGENT_ID: !!process.env.ELEVENLABS_AGENT_ID,
+        ELEVENLABS_WEBHOOK_SECRET: !!process.env.ELEVENLABS_WEBHOOK_SECRET,
+        DEBUG_DIAGNOSTICS
+      };
+
+      // Twilio connectivity check
+      let twilioStatus = { canFetchAccount: false, error: null as string | null };
+      if (env.TWILIO_ACCOUNT_SID && env.TWILIO_AUTH_TOKEN) {
+        try {
+          const twilioClient = twilio(process.env.TWILIO_ACCOUNT_SID, process.env.TWILIO_AUTH_TOKEN);
+          await twilioClient.api.v2010.accounts(process.env.TWILIO_ACCOUNT_SID).fetch();
+          twilioStatus.canFetchAccount = true;
+          if (DEBUG_DIAGNOSTICS) {
+            console.log('✅ Twilio account fetch successful');
+          }
+        } catch (error: any) {
+          twilioStatus.error = error.message;
+          if (DEBUG_DIAGNOSTICS) {
+            console.log('❌ Twilio account fetch failed:', error.message);
+          }
+        }
+      }
+
+      // ElevenLabs connectivity check
+      let elevenLabsStatus = { canAuth: false, error: null as string | null };
+      if (env.ELEVENLABS_API_KEY) {
+        try {
+          const response = await fetch('https://api.elevenlabs.io/v1/user', {
+            headers: {
+              'xi-api-key': process.env.ELEVENLABS_API_KEY!,
+            },
+          });
+          elevenLabsStatus.canAuth = response.ok;
+          if (!response.ok) {
+            const errorText = await response.text();
+            elevenLabsStatus.error = `HTTP ${response.status}: ${errorText}`;
+          }
+          if (DEBUG_DIAGNOSTICS) {
+            console.log('🎙️ ElevenLabs auth check:', response.status, response.ok ? 'OK' : await response.text());
+          }
+        } catch (error: any) {
+          elevenLabsStatus.error = error.message;
+          if (DEBUG_DIAGNOSTICS) {
+            console.log('❌ ElevenLabs auth failed:', error.message);
+          }
+        }
+      }
+
+      // Get dispatcher status
+      const pendingJobs = await storage.getPendingCallJobs(10);
+      
+      // Get current user for Twilio number check
+      const user = await storage.getUser(req.userId!);
+      
+      res.json({
+        timestamp: new Date().toISOString(),
+        env,
+        twilio: {
+          canFetchAccount: twilioStatus.canFetchAccount,
+          error: twilioStatus.error,
+          userHasFromNumber: !!user?.twilioPhone,
+          userFromNumber: user?.twilioPhone || null
+        },
+        elevenlabs: {
+          canAuth: elevenLabsStatus.canAuth,
+          error: elevenLabsStatus.error
+        },
+        webhooks: {
+          agentEventsUrl: `${process.env.REPLIT_DOMAINS ? 'https://dialflow-ai.replit.app' : 'http://localhost:5000'}/api/webhooks/agent-events`
+        },
+        dispatcher: {
+          pendingJobs: pendingJobs.length,
+          nextEligibleJob: pendingJobs[0] || null
+        }
+      });
+    } catch (error: any) {
+      console.error('Diagnostics error:', error);
+      res.status(500).json({ error: 'Diagnostics failed', details: error.message });
+    }
+  });
+
+  // Twilio test call endpoint
+  app.post('/api/debug/twilio-test-call', requireAuth, async (req, res) => {
+    const DEBUG_DIAGNOSTICS = process.env.DEBUG_DIAGNOSTICS === 'true';
+    const { to } = req.body;
+    
+    if (!to) {
+      return res.status(400).json({ error: 'Phone number "to" is required' });
+    }
+
+    try {
+      // Get user's Twilio number or use default
+      const user = await storage.getUser(req.userId!);
+      const fromNumber = user?.twilioPhone || process.env.TWILIO_TEST_FROM;
+      
+      if (!fromNumber) {
+        return res.status(400).json({ 
+          error: 'No FROM number available. User needs allocated Twilio number or TWILIO_TEST_FROM env var' 
+        });
+      }
+
+      // Ensure phone is E.164 format
+      const toE164 = normalizePhone(to);
+      
+      if (DEBUG_DIAGNOSTICS) {
+        console.log('🧪 Twilio test call:', { from: fromNumber, to: toE164 });
+      }
+
+      const twilioClient = twilio(process.env.TWILIO_ACCOUNT_SID, process.env.TWILIO_AUTH_TOKEN);
+      
+      const call = await twilioClient.calls.create({
+        from: fromNumber,
+        to: toE164,
+        twiml: `<Response>
+          <Say voice="alice">This is a DialFlow test call from Twilio. If you can hear this, outbound calling is working properly.</Say>
+        </Response>`,
+        statusCallback: `${process.env.REPLIT_DOMAINS ? 'https://dialflow-ai.replit.app' : 'http://localhost:5000'}/api/webhooks/twilio-status`,
+        statusCallbackEvent: ['initiated', 'ringing', 'answered', 'completed']
+      });
+
+      if (DEBUG_DIAGNOSTICS) {
+        console.log('✅ Twilio test call created:', call.sid);
+      }
+
+      res.json({
+        success: true,
+        sid: call.sid,
+        statusUrl: `https://console.twilio.com/us1/develop/phone-numbers/manage/incoming/${call.sid}`,
+        from: fromNumber,
+        to: toE164
+      });
+    } catch (error: any) {
+      if (DEBUG_DIAGNOSTICS) {
+        console.error('❌ Twilio test call failed:', error);
+      }
+      
+      // Parse common Twilio errors
+      let userError = error.message;
+      if (error.code === 21219) {
+        userError = 'Trial account: Verify this phone number in Twilio Console first';
+      } else if (error.code === 21421) {
+        userError = 'Invalid TO number or not verified for trial account';
+      } else if (error.code === 21212) {
+        userError = 'Invalid FROM number - check Twilio phone number';
+      }
+      
+      res.status(400).json({
+        error: 'Twilio test call failed',
+        details: userError,
+        twilioCode: error.code || null
+      });
+    }
   });
 
   // ElevenLabs webhook endpoint
