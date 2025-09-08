@@ -103,13 +103,32 @@ class CallDispatcher {
     });
 
     try {
-      // Get job details
+      // Get job details with debugging
+      const DEBUG_DIAGNOSTICS = process.env.DEBUG_DIAGNOSTICS === 'true';
+      
+      if (DEBUG_DIAGNOSTICS) {
+        console.log('📋 Fetching job details for:', {
+          jobId: job.id,
+          campaignId: job.campaignId,
+          leadId: job.leadId,
+          userId: job.userId
+        });
+      }
+
       const campaign = await storage.getCampaignById(job.campaignId, job.userId);
       const lead = await storage.getLeadById(job.leadId, job.userId);
       const user = await storage.getUser(job.userId);
 
+      if (DEBUG_DIAGNOSTICS) {
+        console.log('📋 Job details fetched:', {
+          hasCampaign: !!campaign,
+          hasLead: !!lead,
+          hasUser: !!user
+        });
+      }
+
       if (!campaign || !lead || !user) {
-        throw new Error('Missing job details - campaign, lead, or user not found');
+        throw new Error(`Missing job details - campaign: ${!!campaign}, lead: ${!!lead}, user: ${!!user}`);
       }
 
       // Validate phone format
@@ -150,8 +169,8 @@ class CallDispatcher {
         });
       }
 
-      // Call ElevenLabs API
-      const response = await fetch('https://api.elevenlabs.io/v1/convai/conversations', {
+      // Call ElevenLabs API using Twilio integration
+      const response = await fetch('https://api.elevenlabs.io/v1/convai/twilio/outbound-call', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -159,25 +178,16 @@ class CallDispatcher {
         },
         body: JSON.stringify({
           agent_id: agentId,
-          overrides: {
-            agent: {
-              prompt: {
-                prompt: campaign.systemPrompt || "You are a helpful AI assistant making an outbound call."
-              }
+          agent_phone_number_id: process.env.ELEVENLABS_PHONE_NUMBER_ID || fromNumber, // Requires ElevenLabs registered phone ID
+          to_number: toNumber,
+          conversation_initiation_client_data: {
+            systemPrompt: campaign.systemPrompt || "You are a helpful AI assistant making an outbound call.",
+            metadata: {
+              userId: user.id,
+              campaignId: campaign.id,
+              leadId: lead.id,
+              jobId: job.id
             }
-          },
-          config_overrides: {
-            call_config: {
-              outbound_number: fromNumber,
-              inbound_number: toNumber,
-            }
-          },
-          callback_url: `${process.env.REPLIT_DOMAINS ? 'https://dialflow-ai.replit.app' : 'http://localhost:5000'}/api/webhooks/agent-events`,
-          metadata: {
-            userId: user.id,
-            campaignId: campaign.id,
-            leadId: lead.id,
-            jobId: job.id
           }
         })
       });

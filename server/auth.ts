@@ -77,28 +77,27 @@ export const requireActiveSubscription = async (req: Request, res: Response, nex
   }
 };
 
-// Helper function to ensure users_app record exists
+// Helper function to ensure user record exists in storage
 async function ensureUserRecord(userId: string, email: string) {
   try {
-    const { data, error } = await supabaseAdmin
-      .from('users_app')
-      .upsert({
+    const { storage } = await import('./storage');
+    
+    // Check if user exists
+    let user = await storage.getUser(userId);
+    
+    if (!user) {
+      // Create new user  
+      user = await storage.createUser({
         id: userId,
         email: email,
-        plan: 'free',
-        is_active_subscriber: true // Always true in free trial mode
-      }, {
-        onConflict: 'id',
-        ignoreDuplicates: false
-      })
-      .select()
-      .single();
-
-    if (error) {
-      console.error('Error ensuring user record:', error);
+        twilioPhone: '+15551234567', // Mock phone for dev
+        subscriptionStatus: 'active',
+        createdAt: new Date(),
+      });
+      console.log('✅ Created user record:', userId);
     }
-
-    return data;
+    
+    return user;
   } catch (error) {
     console.error('Error in ensureUserRecord:', error);
     throw error;

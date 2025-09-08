@@ -851,6 +851,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Step 3: Create call jobs for all leads
       const callJobs = leadsToProcess.map(lead => ({
+        userId: req.userId, // CRITICAL: Include userId for dispatcher
         campaignId: campaign.id,
         leadId: lead.id,
         status: 'pending',
