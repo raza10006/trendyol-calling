@@ -52,6 +52,105 @@ export async function registerRoutes(app: Express): Promise<Server> {
     res.json({ status: "ok", timestamp: new Date().toISOString() });
   });
 
+  // ElevenLabs webhook endpoint
+  app.post("/api/webhooks/agent-events", async (req, res) => {
+    try {
+      const signature = req.headers['elevenlabs-signature'] as string;
+      const webhookSecret = process.env.ELEVENLABS_WEBHOOK_SECRET;
+
+      if (!webhookSecret) {
+        console.error('❌ ELEVENLABS_WEBHOOK_SECRET not configured');
+        return res.status(500).json({ error: 'Webhook secret not configured' });
+      }
+
+      // Verify webhook signature
+      const body = JSON.stringify(req.body);
+      const expectedSignature = crypto.createHmac('sha256', webhookSecret)
+        .update(body)
+        .digest('hex');
+
+      if (signature !== expectedSignature) {
+        console.error('❌ Invalid webhook signature');
+        return res.status(401).json({ error: 'Invalid signature' });
+      }
+
+      const event = req.body;
+      console.log('🔔 ElevenLabs webhook event:', event.type, event);
+
+      // Process different event types
+      switch (event.type) {
+        case 'conversation.started':
+          await handleConversationStarted(event);
+          break;
+        case 'conversation.ended':
+          await handleConversationEnded(event);
+          break;
+        case 'conversation.failed':
+          await handleConversationFailed(event);
+          break;
+        default:
+          console.log('📨 Unhandled webhook event type:', event.type);
+      }
+
+      res.json({ success: true });
+    } catch (error) {
+      console.error('❌ Webhook processing error:', error);
+      res.status(500).json({ error: 'Internal server error' });
+    }
+  });
+
+  async function handleConversationStarted(event: any) {
+    try {
+      console.log('🚀 Conversation started:', event.conversation_id);
+      
+      // Update call record with conversation ID and start time
+      const call = await storage.updateCallByConversationId(event.conversation_id, {
+        startedAt: new Date(),
+        outcome: 'in_progress'
+      });
+      
+      console.log('✅ Call record updated for conversation start');
+    } catch (error) {
+      console.error('❌ Error handling conversation started:', error);
+    }
+  }
+
+  async function handleConversationEnded(event: any) {
+    try {
+      console.log('🏁 Conversation ended:', event.conversation_id);
+      
+      // Update call record with end time and final outcome
+      const call = await storage.updateCallByConversationId(event.conversation_id, {
+        endedAt: new Date(),
+        outcome: event.outcome || 'completed',
+        duration: event.duration,
+        cost: event.cost?.toString(),
+        transcriptText: event.transcript
+      });
+      
+      console.log('✅ Call record updated for conversation end');
+    } catch (error) {
+      console.error('❌ Error handling conversation ended:', error);
+    }
+  }
+
+  async function handleConversationFailed(event: any) {
+    try {
+      console.log('💥 Conversation failed:', event.conversation_id);
+      
+      // Update call record with failure information
+      const call = await storage.updateCallByConversationId(event.conversation_id, {
+        endedAt: new Date(),
+        outcome: 'failed',
+        transcriptText: event.error_message
+      });
+      
+      console.log('✅ Call record updated for conversation failure');
+    } catch (error) {
+      console.error('❌ Error handling conversation failed:', error);
+    }
+  }
+
   // A4: Admin diagnostics endpoint
   // Test ElevenLabs call directly
   app.post("/api/admin/test-call", requireAuth, async (req, res) => {
@@ -784,6 +883,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Pause campaign error:', error);
       res.status(500).json({ message: "Failed to pause campaign" });
+    }
+  });
+
+  // Call history with live logs
+  app.get("/api/calls/history", requireAuth, async (req, res) => {
+    try {
+      const calls = await storage.getCallsWithDetails(req.userId);
+      res.json(calls);
+    } catch (error) {
+      console.error('Get call history error:', error);
+      res.status(500).json({ message: "Failed to get call history" });
     }
   });
 

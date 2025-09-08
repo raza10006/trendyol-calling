@@ -16,6 +16,7 @@ import AuthPage from "@/pages/auth/auth";
 import OverviewPage from "@/pages/app/overview";
 import LeadsPage from "@/pages/app/leads";
 import CampaignsPage from "@/pages/app/campaigns";
+import CallHistoryPage from "@/pages/app/call-history";
 import ResultsPage from "@/pages/app/results";
 import CalendarPage from "@/pages/app/calendar";
 import SettingsPage from "@/pages/app/settings";
@@ -75,6 +76,14 @@ function Router() {
         <ProtectedRoute>
           <AppLayout>
             <SettingsPage />
+          </AppLayout>
+        </ProtectedRoute>
+      </Route>
+      
+      <Route path="/app/call-history">
+        <ProtectedRoute>
+          <AppLayout>
+            <CallHistoryPage />
           </AppLayout>
         </ProtectedRoute>
       </Route>

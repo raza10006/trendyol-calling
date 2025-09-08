@@ -69,7 +69,9 @@ export interface IStorage {
   // Calls
   createCall(call: InsertCall): Promise<Call>;
   updateCall(id: string, updates: Partial<InsertCall>): Promise<Call | undefined>;
+  updateCallByConversationId(conversationId: string, updates: Partial<InsertCall>): Promise<Call | undefined>;
   getCallsByJobId(jobId: string): Promise<Call[]>;
+  getCallsWithDetails(userId: string): Promise<any[]>;
 
   // Suppression
   isPhoneSuppressed(userId: string, phone: string): Promise<boolean>;
@@ -304,6 +306,37 @@ class MemoryStorage implements IStorage {
     return this.callsList.filter(c => c.jobId === jobId);
   }
 
+  async updateCallByConversationId(conversationId: string, updates: Partial<InsertCall>): Promise<Call | undefined> {
+    const callIndex = this.callsList.findIndex(c => c.elevenLabsConversationId === conversationId);
+    if (callIndex >= 0) {
+      this.callsList[callIndex] = { ...this.callsList[callIndex], ...updates };
+      return this.callsList[callIndex];
+    }
+    return undefined;
+  }
+
+  async getCallsWithDetails(userId: string): Promise<any[]> {
+    // Join calls with job info and lead info for detailed view
+    const userCampaigns = this.campaignsList.filter(c => c.userId === userId);
+    const userJobs = this.callJobsList.filter(j => 
+      userCampaigns.some(c => c.id === j.campaignId)
+    );
+    
+    return this.callsList.filter(call => 
+      userJobs.some(job => job.id === call.jobId)
+    ).map(call => {
+      const job = userJobs.find(j => j.id === call.jobId);
+      const campaign = userCampaigns.find(c => c.id === job?.campaignId);
+      const lead = this.leadsList.find(l => l.id === job?.leadId);
+      
+      return {
+        ...call,
+        lead: lead ? { name: lead.name, phone: lead.phone } : null,
+        campaign: campaign ? { name: campaign.name } : null
+      };
+    }).sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  }
+
   async isPhoneSuppressed(userId: string, phone: string): Promise<boolean> {
     return this.suppressionList.some(s => s.userId === userId && s.phone === phone);
   }
@@ -490,6 +523,39 @@ export class DatabaseStorage implements IStorage {
       .from(calls)
       .where(eq(calls.jobId, jobId))
       .orderBy(desc(calls.createdAt));
+  }
+
+  async updateCallByConversationId(conversationId: string, updates: Partial<InsertCall>): Promise<Call | undefined> {
+    const result = await db.update(calls)
+      .set(updates)
+      .where(eq(calls.elevenLabsConversationId, conversationId))
+      .returning();
+    return result[0];
+  }
+
+  async getCallsWithDetails(userId: string): Promise<any[]> {
+    const result = await db.select({
+      call: calls,
+      lead: {
+        name: leads.name,
+        phone: leads.phone
+      },
+      campaign: {
+        name: campaigns.name
+      }
+    })
+    .from(calls)
+    .innerJoin(callJobs, eq(calls.jobId, callJobs.id))
+    .innerJoin(campaigns, eq(callJobs.campaignId, campaigns.id))
+    .innerJoin(leads, eq(callJobs.leadId, leads.id))
+    .where(eq(campaigns.userId, userId))
+    .orderBy(desc(calls.createdAt));
+    
+    return result.map(row => ({
+      ...row.call,
+      lead: row.lead,
+      campaign: row.campaign
+    }));
   }
 
   // Suppression
