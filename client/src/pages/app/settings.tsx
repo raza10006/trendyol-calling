@@ -4,9 +4,12 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useAuth } from '@/components/auth/auth-provider';
 import { useToast } from '@/hooks/use-toast';
 import { api } from '@/lib/api';
+import { apiRequest } from '@/lib/queryClient';
 import { 
   User, 
   Phone, 
@@ -15,11 +18,51 @@ import {
   Shield,
   Settings as SettingsIcon,
   CheckCircle,
-  AlertCircle
+  AlertCircle,
+  Bug,
+  XCircle
 } from 'lucide-react';
+
+interface DiagnosticsData {
+  timestamp: string;
+  env: Record<string, boolean>;
+  twilio: {
+    canFetchAccount: boolean;
+    error: string | null;
+    userHasFromNumber: boolean;
+    userFromNumber: string | null;
+  };
+  elevenlabs: {
+    canAuth: boolean;
+    error: string | null;
+  };
+  webhooks: {
+    agentEventsUrl: string;
+  };
+  dispatcher: {
+    pendingJobs: number;
+    nextEligibleJob: any;
+  };
+}
+
+function StatusBadge({ status, label }: { status: boolean; label: string }) {
+  return (
+    <div className="flex items-center gap-2">
+      {status ? (
+        <CheckCircle className="h-4 w-4 text-green-600" />
+      ) : (
+        <XCircle className="h-4 w-4 text-red-600" />
+      )}
+      <span className={status ? 'text-green-700' : 'text-red-700'}>
+        {label}
+      </span>
+    </div>
+  );
+}
 
 export default function SettingsPage() {
   const [isAllocating, setIsAllocating] = useState(false);
+  const [testPhone, setTestPhone] = useState('');
   const { user } = useAuth();
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -28,6 +71,12 @@ export default function SettingsPage() {
   const { data: userData, isLoading } = useQuery({
     queryKey: ['/api/users/me'],
     enabled: true
+  });
+
+  // Fetch diagnostics data
+  const { data: diagnostics, isLoading: diagnosticsLoading, refetch: refetchDiagnostics } = useQuery<DiagnosticsData>({
+    queryKey: ['/api/debug/diagnostics'],
+    refetchInterval: 10000, // Auto-refresh every 10 seconds
   });
 
   // Allocate number mutation
@@ -57,8 +106,47 @@ export default function SettingsPage() {
     allocateNumberMutation.mutate();
   };
 
+  // Twilio test call mutation
+  const twilioTestMutation = useMutation({
+    mutationFn: async (phoneNumber: string) => {
+      return apiRequest('/api/debug/twilio-test-call', {
+        method: 'POST',
+        body: JSON.stringify({ to: phoneNumber }),
+        headers: {
+          'Content-Type': 'application/json',
+        },
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/debug/diagnostics'] });
+      toast({
+        title: 'Test call initiated',
+        description: 'Check your phone for the test call',
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        variant: 'destructive',
+        title: 'Test call failed',
+        description: error?.details || 'Failed to place test call',
+      });
+    },
+  });
+
+  const handleTwilioTest = () => {
+    if (!testPhone.trim()) {
+      toast({
+        variant: 'destructive',
+        title: 'Phone number required',
+        description: 'Please enter a phone number to test',
+      });
+      return;
+    }
+    twilioTestMutation.mutate(testPhone);
+  };
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" data-testid="settings-page">
       {/* Header */}
       <div>
         <h1 className="text-3xl font-bold text-gray-900">Settings</h1>
