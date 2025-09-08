@@ -1286,7 +1286,98 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Call history with live logs
+  // NEW RESULTS API ENDPOINTS (Feature-flagged)
+
+  // Results Summary - KPIs and stats
+  app.get("/api/results/summary", requireAuth, requireActiveSubscription, async (req, res) => {
+    try {
+      const { campaignId, from, to } = req.query;
+      
+      // Parse date filters
+      const fromDate = from ? new Date(from as string) : undefined;
+      const toDate = to ? new Date(to as string) : undefined;
+      
+      const summary = await storage.getCampaignSummary(
+        campaignId as string || null,
+        req.userId,
+        fromDate,
+        toDate
+      );
+      
+      res.json(summary);
+    } catch (error) {
+      console.error('Get results summary error:', error);
+      res.status(500).json({ message: "Failed to get results summary" });
+    }
+  });
+
+  // Results Timeseries - for charts
+  app.get("/api/results/timeseries", requireAuth, requireActiveSubscription, async (req, res) => {
+    try {
+      const { campaignId, from, to, interval = 'day' } = req.query;
+      
+      // Parse date filters
+      const fromDate = from ? new Date(from as string) : undefined;
+      const toDate = to ? new Date(to as string) : undefined;
+      
+      const timeseries = await storage.getCampaignTimeseries(
+        campaignId as string || null,
+        req.userId,
+        fromDate,
+        toDate,
+        interval as string
+      );
+      
+      res.json(timeseries);
+    } catch (error) {
+      console.error('Get results timeseries error:', error);
+      res.status(500).json({ message: "Failed to get results timeseries" });
+    }
+  });
+
+  // Enhanced Calls List - paginated with search
+  app.get("/api/calls", requireAuth, requireActiveSubscription, async (req, res) => {
+    try {
+      const { campaignId, search, page = '1', limit = '50' } = req.query;
+      
+      const result = await storage.getCallsPaginated(
+        req.userId,
+        campaignId as string,
+        search as string,
+        parseInt(page as string),
+        parseInt(limit as string)
+      );
+      
+      res.json(result);
+    } catch (error) {
+      console.error('Get calls error:', error);
+      res.status(500).json({ message: "Failed to get calls" });
+    }
+  });
+
+  // Individual Call Details - for transcript modal
+  app.get("/api/calls/:id", requireAuth, requireActiveSubscription, async (req, res) => {
+    try {
+      const { id } = req.params;
+      
+      const call = await storage.getCallById(id, req.userId);
+      
+      if (!call) {
+        return res.status(404).json({ message: "Call not found" });
+      }
+      
+      // Add lead and campaign details
+      const callsWithDetails = await storage.getCallsWithDetails(req.userId);
+      const callWithDetails = callsWithDetails.find(c => c.id === id);
+      
+      res.json(callWithDetails || call);
+    } catch (error) {
+      console.error('Get call details error:', error);
+      res.status(500).json({ message: "Failed to get call details" });
+    }
+  });
+
+  // Legacy Call history endpoint (keep for compatibility) 
   app.get("/api/calls/history", requireAuth, async (req, res) => {
     try {
       const calls = await storage.getCallsWithDetails(req.userId);
