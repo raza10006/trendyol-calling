@@ -58,14 +58,22 @@ export const calls = pgTable("calls", {
   jobId: uuid("job_id").references(() => callJobs.id, { onDelete: "cascade" }),
   twilioCallSid: text("twilio_call_sid"),
   elevenLabsConversationId: text("elevenlabs_conversation_id"),
+  // Analytics fields
+  conversationId: text("conversation_id"), // provider session/conv id
+  agentSessionId: text("agent_session_id"), // EL live session id
+  costCents: integer("cost_cents"), // cost in cents
+  currency: text("currency").default("USD"),
+  durationSeconds: integer("duration_seconds"), // duration in seconds
+  summary: text("summary"), // short auto-summary
+  // Existing fields
   startedAt: timestamp("started_at"),
   endedAt: timestamp("ended_at"),
   outcome: text("outcome"),
   recordingUrl: text("recording_url"),
   transcriptText: text("transcript_text"),
   disposition: text("disposition"),
-  duration: integer("duration"),
-  cost: text("cost"),
+  duration: integer("duration"), // kept for backward compatibility
+  cost: text("cost"), // kept for backward compatibility
   createdAt: timestamp("created_at").default(sql`now()`),
 }, (table) => ({
   dispositionCheck: check("disposition_check", sql`${table.disposition} IN ('interested', 'callback', 'not_interested', 'bad_number', 'voicemail')`),
