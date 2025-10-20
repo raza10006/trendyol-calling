@@ -171,8 +171,8 @@ class CallDispatcher {
         });
       }
 
-      // Call ElevenLabs API to create agent conversation
-      const response = await fetch('https://api.elevenlabs.io/v1/agent-conversations', {
+      // Call ElevenLabs API via Twilio integration for outbound call
+      const response = await fetch('https://api.elevenlabs.io/v1/convai/twilio/outbound-call', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -180,25 +180,17 @@ class CallDispatcher {
         },
         body: JSON.stringify({
           agent_id: agentId,
-          mode: {
-            type: "outbound_call",
-            phone_number: toNumber,
-            caller_id: process.env.ELEVENLABS_PHONE_NUMBER_ID
-          },
-          conversation_config_override: {
-            agent: {
-              first_message: campaign.systemPrompt || "Hello! This is an AI assistant calling on behalf of our team.",
-              prompt: {
-                prompt: campaign.systemPrompt || "You are a helpful AI assistant making an outbound call."
-              }
+          agent_phone_number_id: process.env.ELEVENLABS_PHONE_NUMBER_ID,
+          to_number: toNumber,
+          conversation_initiation_client_data: {
+            systemPrompt: campaign.systemPrompt || "You are a helpful AI assistant making an outbound call.",
+            metadata: {
+              userId: user.id,
+              campaignId: campaign.id,
+              leadId: lead.id,
+              jobId: job.id,
+              leadName: lead.name
             }
-          },
-          metadata: {
-            userId: user.id,
-            campaignId: campaign.id,
-            leadId: lead.id,
-            jobId: job.id,
-            leadName: lead.name
           }
         })
       });
