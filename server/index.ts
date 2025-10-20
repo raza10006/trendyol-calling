@@ -68,38 +68,7 @@ app.use((req, res, next) => {
     port,
     host: "0.0.0.0",
     reusePort: true,
-  }, async () => {
-    console.log('--------------------------------------');
-    console.log('🧠 DialFlow AI - ElevenLabs Voice Calling');
-    console.log('Initializing Twilio → ElevenLabs connection...');
-    console.log('--------------------------------------');
-    
-    // Verify ElevenLabs authentication
-    if (process.env.ELEVENLABS_API_KEY) {
-      try {
-        const response = await fetch('https://api.elevenlabs.io/v1/user', {
-          headers: { 'xi-api-key': process.env.ELEVENLABS_API_KEY }
-        });
-        if (response.ok) {
-          console.log('✅ ElevenLabs authentication OK');
-        } else {
-          console.log('❌ ElevenLabs authentication failed — check API key');
-        }
-      } catch (error) {
-        console.log('❌ ElevenLabs connection error:', error);
-      }
-    } else {
-      console.log('⚠️  ELEVENLABS_API_KEY not set');
-    }
-    
-    // Verify Twilio authentication
-    if (process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN) {
-      console.log('✅ Twilio credentials configured');
-    } else {
-      console.log('⚠️  Twilio credentials not set');
-    }
-    
-    console.log('--------------------------------------');
+  }, () => {
     log(`serving on port ${port}`);
     log(`Call dispatcher initialized and running`);
   });

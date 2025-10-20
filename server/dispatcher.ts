@@ -194,12 +194,13 @@ class CallDispatcher {
 
       const responseText = await response.text();
       
-      // Always log ElevenLabs responses for debugging
-      console.log('🎙️ ElevenLabs API response:', {
-        status: response.status,
-        ok: response.ok,
-        bodyPreview: responseText.substring(0, 300)
-      });
+      if (DEBUG_DIAGNOSTICS) {
+        console.log('🎙️ ElevenLabs API response:', {
+          status: response.status,
+          ok: response.ok,
+          body: responseText.substring(0, 200)
+        });
+      }
 
       if (!response.ok) {
         const error = `HTTP ${response.status}: ${responseText}`;
@@ -218,12 +219,11 @@ class CallDispatcher {
       const conversationId = result.conversation_id || result.conversationId || result.id || result.call_id;
 
       if (!conversationId) {
-        // Log the full error for clarity
-        const errorMsg = result.message || result.error || 'No conversation_id in ElevenLabs response';
-        console.error('❌ ElevenLabs call issue:', errorMsg);
-        console.error('📋 Full ElevenLabs response:', JSON.stringify(result, null, 2));
-        
-        throw new Error(errorMsg);
+        if (DEBUG_DIAGNOSTICS) {
+          console.error('❌ No conversation ID found in response. Available fields:', Object.keys(result));
+          console.error('Full response:', result);
+        }
+        throw new Error('No conversation_id in ElevenLabs response');
       }
 
       // Create call record with real ElevenLabs data
