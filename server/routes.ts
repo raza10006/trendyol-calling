@@ -1064,6 +1064,39 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get conversation details from ElevenLabs
+  app.get("/api/calls/conversation/:conversationId", requireAuth, async (req, res) => {
+    try {
+      const { conversationId } = req.params;
+
+      if (!process.env.ELEVENLABS_API_KEY) {
+        return res.status(500).json({ message: "ElevenLabs API key not configured" });
+      }
+
+      // Fetch conversation details from ElevenLabs
+      const response = await fetch(`https://api.elevenlabs.io/v1/convai/conversations/${conversationId}`, {
+        headers: {
+          'xi-api-key': process.env.ELEVENLABS_API_KEY,
+        },
+      });
+
+      if (!response.ok) {
+        const errorText = await response.text();
+        console.error(`ElevenLabs conversation fetch failed: HTTP ${response.status} - ${errorText}`);
+        return res.status(response.status).json({ 
+          message: "Failed to fetch conversation details",
+          error: errorText 
+        });
+      }
+
+      const conversationData = await response.json();
+      res.json(conversationData);
+    } catch (error) {
+      console.error('Get conversation details error:', error);
+      res.status(500).json({ message: "Failed to get conversation details" });
+    }
+  });
+
   // Actions endpoints
   app.post("/api/actions/send-sms", requireAuth, requireActiveSubscription, async (req, res) => {
     try {
