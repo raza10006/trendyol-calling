@@ -71,7 +71,7 @@ class MemoryStorage implements IStorage {
       plan: 'pro',
       isActiveSubscriber: true,
       bookingLink: null,
-      twilioPhone: '+15551234567',
+      twilioPhone: '+19789499707',
       createdAt: new Date()
     },
     {
