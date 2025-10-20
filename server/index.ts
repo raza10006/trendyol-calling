@@ -3,6 +3,41 @@ import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
 import { dispatcher } from "./dispatcher";
 
+// Startup authentication check for ElevenLabs
+async function verifyElevenLabsAuth() {
+  const apiKey = process.env.ELEVENLABS_API_KEY;
+  const agentId = process.env.ELEVENLABS_AGENT_ID;
+  
+  if (!apiKey) {
+    console.error('❌ ELEVENLABS_API_KEY not configured');
+    return;
+  }
+  
+  if (!agentId) {
+    console.error('⚠️ ELEVENLABS_AGENT_ID not configured (optional but recommended)');
+  }
+  
+  try {
+    const response = await fetch('https://api.elevenlabs.io/v1/user', {
+      headers: {
+        'xi-api-key': apiKey,
+      },
+    });
+    
+    if (response.ok) {
+      console.log('✅ ElevenLabs API authenticated successfully');
+    } else {
+      const errorText = await response.text();
+      console.error(`❌ ElevenLabs authentication failed: HTTP ${response.status} - ${errorText}`);
+    }
+  } catch (error: any) {
+    console.error(`❌ ElevenLabs authentication failed: ${error.message}`);
+  }
+}
+
+// Verify ElevenLabs authentication on startup
+verifyElevenLabsAuth();
+
 // Dispatcher starts automatically
 
 const app = express();

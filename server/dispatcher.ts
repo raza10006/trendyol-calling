@@ -159,6 +159,8 @@ class CallDispatcher {
         return;
       }
 
+      console.log(`📞 Initiating outbound call to ${lead.name} (${toNumber}) for campaign: ${campaign.name}`);
+      
       if (DEBUG_DIAGNOSTICS) {
         console.log('📋 ElevenLabs call params:', {
           agent_id: agentId,
@@ -169,8 +171,8 @@ class CallDispatcher {
         });
       }
 
-      // Call ElevenLabs API using Twilio integration
-      const response = await fetch('https://api.elevenlabs.io/v1/convai/twilio/outbound-call', {
+      // Call ElevenLabs API to create agent conversation
+      const response = await fetch('https://api.elevenlabs.io/v1/agent-conversations', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -178,16 +180,25 @@ class CallDispatcher {
         },
         body: JSON.stringify({
           agent_id: agentId,
-          agent_phone_number_id: process.env.ELEVENLABS_PHONE_NUMBER_ID || 'phnum_2201k3r5qk7rfmy97mzhav1rymmx', // Your real ElevenLabs phone number ID
-          to_number: toNumber,
-          conversation_initiation_client_data: {
-            systemPrompt: campaign.systemPrompt || "You are a helpful AI assistant making an outbound call.",
-            metadata: {
-              userId: user.id,
-              campaignId: campaign.id,
-              leadId: lead.id,
-              jobId: job.id
+          mode: {
+            type: "outbound_call",
+            phone_number: toNumber,
+            caller_id: process.env.ELEVENLABS_PHONE_NUMBER_ID
+          },
+          conversation_config_override: {
+            agent: {
+              first_message: campaign.systemPrompt || "Hello! This is an AI assistant calling on behalf of our team.",
+              prompt: {
+                prompt: campaign.systemPrompt || "You are a helpful AI assistant making an outbound call."
+              }
             }
+          },
+          metadata: {
+            userId: user.id,
+            campaignId: campaign.id,
+            leadId: lead.id,
+            jobId: job.id,
+            leadName: lead.name
           }
         })
       });
@@ -209,7 +220,7 @@ class CallDispatcher {
           lastError: error,
           nextRetryAt: new Date(Date.now() + 5 * 60 * 1000) // 5 min backoff
         });
-        console.error('❌ ElevenLabs API error:', error);
+        console.error(`⚠️ Outbound call failed for ${toNumber} - ${error}`);
         return;
       }
 
@@ -223,6 +234,7 @@ class CallDispatcher {
           console.error('❌ No conversation ID found in response. Available fields:', Object.keys(result));
           console.error('Full response:', result);
         }
+        console.error(`⚠️ Outbound call failed for ${toNumber} - No conversation ID in response`);
         throw new Error('No conversation_id in ElevenLabs response');
       }
 
@@ -243,7 +255,7 @@ class CallDispatcher {
 
       await storage.updateCallJob(job.id, { status: 'dialing' });
 
-      console.log(`✅ Real ElevenLabs call started: ${conversationId}`);
+      console.log(`📞 Outbound call created successfully for ${toNumber} (Conversation ID: ${conversationId})`);
 
     } catch (error: any) {
       console.error(`❌ Call failed for job ${job.id}:`, error.message);
