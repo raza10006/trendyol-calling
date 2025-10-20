@@ -1,0 +1,159 @@
+The ElevenLabs voice call system stopped working after overwriting and resetting the environment variables.
+Fix all issues so that uploading a lead list immediately triggers a real phone call from Twilio to the phone numbers listed, with the ElevenLabs AI agent handling the conversation.
+
+Here’s exactly what needs to be done in this Replit project:
+
+---
+
+### 1️⃣ Overview
+- The app is supposed to:
+  1. Upload a CSV of leads (name, phone, notes, tags).
+  2. Automatically call each number via Twilio.
+  3. Use ElevenLabs Voice Agent to handle the conversation.
+
+Currently, when a call is triggered, ElevenLabs returns:
+`HTTP 401 error: Unable to create record: Authenticate`
+
+That means the request to ElevenLabs `/v1/agent-conversations` is not including a valid API key or header.
+
+---
+
+### 2️⃣ Environment Setup
+Read secrets from Replit environment variables:
+ELEVENLABS_API_KEY=eleven_xxxxxxxxxxxxx
+ELEVENLABS_AGENT_ID=agent_xxxxxxxxxxxxx
+TWILIO_ACCOUNT_SID=ACxxxxxxxxxxxxxxxxxxx
+TWILIO_AUTH_TOKEN=xxxxxxxxxxxxxxxxxxxxxx
+TWILIO_PHONE_NUMBER=+1xxxxxxxxxx
+
+php
+Copy code
+
+Ensure the app uses `process.env.ELEVENLABS_API_KEY` and `process.env.ELEVENLABS_AGENT_ID` for every call to ElevenLabs.
+
+---
+
+### 3️⃣ Fix the Outbound Call Route
+Rebuild `/outbound` (or equivalent) so it securely authenticates and creates the ElevenLabs agent conversation.
+
+```js
+app.post("/outbound", async (req, res) => {
+  const { phone, name, notes } = req.body;
+
+  if (!process.env.ELEVENLABS_API_KEY || !process.env.ELEVENLABS_AGENT_ID) {
+    console.error("Missing ElevenLabs credentials");
+    return res.status(500).json({ success: false, error: "Missing ElevenLabs credentials" });
+  }
+
+  try {
+    const response = await fetch("https://api.elevenlabs.io/v1/agent-conversations", {
+      method: "POST",
+      headers: {
+        "xi-api-key": process.env.ELEVENLABS_API_KEY,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        agent_id: process.env.ELEVENLABS_AGENT_ID,
+        phone_number: phone,
+        metadata: { name, notes }
+      })
+    });
+
+    const text = await response.text();
+    if (!response.ok) {
+      console.error("ElevenLabs Error:", text);
+      return res.status(500).json({ success: false, error: text });
+    }
+
+    const data = JSON.parse(text);
+    console.log("✅ Outbound call created successfully:", data);
+    res.json({ success: true, data });
+
+  } catch (error) {
+    console.error("Outbound call failed:", error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+4️⃣ Automatically Trigger Call After CSV Upload
+After parsing the uploaded CSV, loop through each lead and make a POST request to /outbound.
+
+js
+Copy code
+for (const lead of leads) {
+  await fetch("https://<your-app>.replit.app/outbound", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      phone: lead.phone,
+      name: lead.name,
+      notes: lead.notes
+    })
+  });
+}
+Ensure this function is called right after the CSV upload completes.
+
+5️⃣ ElevenLabs API Validation
+Add a pre-startup check that runs automatically when the app boots:
+
+js
+Copy code
+(async () => {
+  try {
+    const res = await fetch("https://api.elevenlabs.io/v1/user", {
+      headers: { "xi-api-key": process.env.ELEVENLABS_API_KEY }
+    });
+    if (res.status === 200) {
+      console.log("✅ ElevenLabs API key validated");
+    } else {
+      console.error("❌ ElevenLabs API authentication failed:", res.status, await res.text());
+    }
+  } catch (err) {
+    console.error("ElevenLabs auth test failed:", err);
+  }
+})();
+6️⃣ Twilio Configuration
+Keep the Twilio number configured in the console as:
+
+nginx
+Copy code
+Voice Webhook: https://api.us.elevenlabs.io/twilio/inbound_call
+HTTP POST
+No changes needed unless you changed regions (keep US1 routing).
+
+7️⃣ Final Expected Behavior
+Uploading a CSV triggers /outbound for each lead.
+
+Replit console logs:
+
+css
+Copy code
+✅ ElevenLabs API key validated
+✅ Outbound call created successfully: { conversation_id: "conv_..." }
+ElevenLabs → Conversations shows active calls.
+
+The phone receives a real call.
+
+8️⃣ Extra Safeguard
+If ElevenLabs returns 401 again, log the exact headers and payload (without the secret key) to confirm the app is using the correct workspace and agent ID.
+
+Please update the code accordingly, rebuild the /outbound and CSV trigger logic, add the ElevenLabs health check, and verify the outbound call flow end-to-end.
+
+yaml
+Copy code
+
+---
+
+Once this completes:
+1. Go to Replit Console → You should see “✅ ElevenLabs API key validated”.
+2. Upload a test lead CSV (with your number).
+3. The call should go through.
+
+---
+
+Would you like me to also include a **Key Doctor script** (a health route like `/diagnostics` that checks ElevenLabs, Twilio, and Supabase all at once)? It’s super useful for debugging these integrations in one click.
+
+
+
+
+
+
