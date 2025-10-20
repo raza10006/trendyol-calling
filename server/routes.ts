@@ -48,9 +48,26 @@ function normalizePhone(phone: string): string {
 }
 
 export async function registerRoutes(app: Express): Promise<Server> {
-  // Health check
-  app.get("/health", (req, res) => {
-    res.json({ status: "ok", timestamp: new Date().toISOString() });
+  // Health check with ElevenLabs verification
+  app.get("/health", async (req, res) => {
+    try {
+      const elevenLabsTest = await fetch("https://api.elevenlabs.io/v1/user", {
+        headers: { "xi-api-key": process.env.ELEVENLABS_API_KEY || '' }
+      });
+      res.json({ 
+        ok: elevenLabsTest.status === 200,
+        status: "ok", 
+        timestamp: new Date().toISOString(),
+        elevenlabs: elevenLabsTest.status === 200 ? "authenticated" : "failed"
+      });
+    } catch (e: any) {
+      res.json({ 
+        ok: false, 
+        error: e.message,
+        status: "error",
+        timestamp: new Date().toISOString()
+      });
+    }
   });
 
   // Debug diagnostics endpoint

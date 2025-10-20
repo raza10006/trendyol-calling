@@ -1,0 +1,138 @@
+The system stopped making or answering calls after the ElevenLabs API key was overwritten and then replaced with a new one. 
+Please repair and restore full ElevenLabs voice-calling functionality end-to-end.
+
+Here’s exactly what needs to be done:
+
+---
+
+### 1️⃣ Core Goal
+Fix the integration so outbound and inbound calls via Twilio work again exactly as before — using ElevenLabs for the AI voice agent.
+
+---
+
+### 2️⃣ ElevenLabs Configuration
+Use these Replit secrets:
+ELEVENLABS_API_KEY=<already set in secrets>
+ELEVENLABS_AGENT_ID=<already set in secrets>
+
+csharp
+Copy code
+On startup, verify that the ElevenLabs API key is valid by calling:
+```js
+GET https://api.elevenlabs.io/v1/user
+Header: xi-api-key: process.env.ELEVENLABS_API_KEY
+If the response isn’t 200, log a clear error:
+
+sql
+Copy code
+❌ ElevenLabs authentication failed — check API key
+Otherwise log:
+
+Copy code
+✅ ElevenLabs authentication OK
+3️⃣ Twilio Routing
+Keep the Twilio number configured like this (no change needed):
+
+nginx
+Copy code
+Voice Webhook → https://api.us.elevenlabs.io/twilio/inbound_call
+HTTP Method   → POST
+But in our web app, restore the outbound call trigger route:
+
+js
+Copy code
+app.post("/outbound", async (req, res) => {
+  const { phone, name, notes } = req.body;
+
+  try {
+    const resp = await fetch("https://api.elevenlabs.io/v1/agent-conversations", {
+      method: "POST",
+      headers: {
+        "xi-api-key": process.env.ELEVENLABS_API_KEY,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        agent_id: process.env.ELEVENLABS_AGENT_ID,
+        phone_number: phone,
+        metadata: { name, notes }
+      })
+    });
+
+    if (!resp.ok) {
+      const text = await resp.text();
+      console.error("❌ ElevenLabs API error:", text);
+      return res.status(500).json({ success: false, error: text });
+    }
+
+    const data = await resp.json();
+    console.log("✅ Outbound call created:", data);
+    res.json({ success: true, data });
+  } catch (err) {
+    console.error("❌ Outbound call failed:", err);
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+4️⃣ Add a Health Endpoint for Testing
+Add:
+
+js
+Copy code
+app.get("/health", async (req, res) => {
+  try {
+    const test = await fetch("https://api.elevenlabs.io/v1/user", {
+      headers: { "xi-api-key": process.env.ELEVENLABS_API_KEY }
+    });
+    res.json({ ok: test.status === 200 });
+  } catch (e) {
+    res.json({ ok: false, error: e.message });
+  }
+});
+→ When visiting /health, it should return { ok: true }.
+
+5️⃣ Startup Log
+At server start, print this banner:
+
+markdown
+Copy code
+--------------------------------------
+🧠 Dialflow AI Caller - ElevenLabs Link
+Twilio → ElevenLabs connection initializing...
+--------------------------------------
+Then show whether ElevenLabs and Twilio auth succeed.
+
+6️⃣ Optional (Diagnostics)
+Add a small “Key Doctor” function that pings:
+
+ElevenLabs (/v1/user)
+
+Twilio (client.api.accounts.list() if Twilio creds exist)
+
+Supabase (if keys exist)
+
+to log which integrations are active.
+
+7️⃣ Final Outcome
+After these fixes:
+
+Uploading a CSV or triggering a campaign immediately starts outbound calls again.
+
+ElevenLabs dashboard shows active conversations.
+
+Replit console shows ✅ Outbound call created successfully.
+
+Please update the server.js (or index.js) file accordingly and redeploy the app. Then confirm that the /health endpoint returns { ok: true } and test a call.
+
+yaml
+Copy code
+
+---
+
+Once you paste this into Replit’s AI box and run it, it will rebuild your app logic and repair the ElevenLabs–Twilio chain.  
+
+Would you like me to include the **Key Doctor** script (automatically checks all secrets and logs which one fails) as well?
+
+
+
+
+
+

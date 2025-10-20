@@ -219,11 +219,15 @@ class CallDispatcher {
       const conversationId = result.conversation_id || result.conversationId || result.id || result.call_id;
 
       if (!conversationId) {
+        // Log the ElevenLabs error message for debugging
+        const errorMsg = result.message || result.error || 'No conversation_id in ElevenLabs response';
+        console.error('❌ ElevenLabs API issue:', errorMsg);
+        
         if (DEBUG_DIAGNOSTICS) {
-          console.error('❌ No conversation ID found in response. Available fields:', Object.keys(result));
           console.error('Full response:', result);
         }
-        throw new Error('No conversation_id in ElevenLabs response');
+        
+        throw new Error(errorMsg);
       }
 
       // Create call record with real ElevenLabs data
