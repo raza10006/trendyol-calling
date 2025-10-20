@@ -212,7 +212,7 @@ export default function SettingsPage() {
           <CardHeader>
             <CardTitle className="flex items-center">
               <Phone className="h-5 w-5 mr-2" />
-              Twilio Phone Number
+              Phone Number
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -285,7 +285,7 @@ export default function SettingsPage() {
             <div>
               <h4 className="font-medium mb-2">Default Agent</h4>
               <Input 
-                placeholder="ElevenLabs Agent ID (optional)"
+                placeholder="Agent ID (optional)"
                 data-testid="input-default-agent"
               />
               <p className="text-xs text-gray-500 mt-1">Will use system default if not specified</p>

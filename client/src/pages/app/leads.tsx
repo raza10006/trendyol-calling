@@ -274,7 +274,7 @@ export default function LeadsPage() {
                   <DialogHeader>
                     <DialogTitle className="text-xl font-bold">Import CSV & Start AI Calling</DialogTitle>
                     <p className="text-sm text-gray-600">
-                      Upload leads and immediately start an AI calling campaign like ElevenLabs
+                      Upload leads and immediately start an AI calling campaign
                     </p>
                   </DialogHeader>
                   
@@ -392,7 +392,7 @@ export default function LeadsPage() {
                         <p>• CSV must contain "name" and "phone" columns</p>
                         <p>• Calls start immediately after upload</p>
                         <p>• AI will call within business hours (9 AM - 6 PM)</p>
-                        <p>• Powered by ElevenLabs AI voice technology</p>
+                        <p>• Powered by advanced AI voice technology</p>
                       </div>
                     </div>
                   </div>

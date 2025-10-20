@@ -204,7 +204,7 @@ export default function CallHistoryPage() {
       <div className="p-6">
         <div className="mb-6">
           <h1 className="text-2xl font-bold text-gray-900">Call History</h1>
-          <p className="text-gray-600">Live logs from ElevenLabs AI calling system</p>
+          <p className="text-gray-600">Live call logs and recordings</p>
         </div>
         <div className="space-y-4">
           {[1, 2, 3].map(i => (
@@ -228,7 +228,7 @@ export default function CallHistoryPage() {
             Call History
           </h1>
           <p className="text-gray-600">
-            Live logs from ElevenLabs AI calling system • Auto-refreshing every 5 seconds
+            Live call logs • Auto-refreshing every 5 seconds
           </p>
         </div>
         <Button onClick={() => refetch()} data-testid="button-refresh">
