@@ -6,13 +6,6 @@ import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { 
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from '@/components/ui/dialog';
-import { 
   Table,
   TableBody,
   TableCell,
@@ -22,28 +15,21 @@ import {
 } from '@/components/ui/table';
 import { useToast } from '@/hooks/use-toast';
 import { api } from '@/lib/api';
-import Papa from 'papaparse';
 import { 
-  Upload, 
   Search, 
   Filter, 
   Phone, 
   MessageSquare, 
   UserX,
   FileText,
-  Users,
-  Zap
+  Users
 } from 'lucide-react';
 
 export default function LeadsPage() {
   const [search, setSearch] = useState('');
-  const [isUploading, setIsUploading] = useState(false);
-  const [isImportAndCallOpen, setIsImportAndCallOpen] = useState(false);
-  const [batchCallData, setBatchCallData] = useState({
-    campaignName: '',
-    systemPrompt: '',
-    maxConcurrency: 5
-  });
+  const [phoneNumber, setPhoneNumber] = useState('');
+  const [contactName, setContactName] = useState('');
+  const [aiInstructions, setAiInstructions] = useState('');
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
@@ -53,21 +39,26 @@ export default function LeadsPage() {
     enabled: true
   });
 
-  // Import leads mutation
-  const importMutation = useMutation({
-    mutationFn: api.importLeads,
+  // Instant call mutation
+  const instantCallMutation = useMutation({
+    mutationFn: () => api.instantCall(phoneNumber, contactName || undefined, aiInstructions || undefined),
     onSuccess: (data: any) => {
       queryClient.invalidateQueries({ queryKey: ['/api/leads'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/campaigns'] });
       toast({
-        title: 'Import successful',
-        description: `${data.imported || data.length || 'Some'} leads imported successfully`,
+        title: 'Call initiated!',
+        description: `AI agent is now calling ${data.phone}`,
       });
+      // Reset form
+      setPhoneNumber('');
+      setContactName('');
+      setAiInstructions('');
     },
     onError: (error: any) => {
       toast({
         variant: 'destructive',
-        title: 'Import failed',
-        description: error.message,
+        title: 'Call failed',
+        description: error.message || 'Failed to initiate call',
       });
     }
   });
@@ -91,123 +82,23 @@ export default function LeadsPage() {
     }
   });
 
-  // Import and call mutation
-  const importAndCallMutation = useMutation({
-    mutationFn: ({ leads, ...params }: any) => api.importAndCall(leads, params.campaignName, params.systemPrompt, params.maxConcurrency),
-    onSuccess: (data: any) => {
-      queryClient.invalidateQueries({ queryKey: ['/api/leads'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/campaigns'] });
-      setIsImportAndCallOpen(false);
-      setBatchCallData({ campaignName: '', systemPrompt: '', maxConcurrency: 5 });
-      toast({
-        title: 'Batch calling started!',
-        description: data.message || 'Campaign started successfully',
-      });
-    },
-    onError: (error: any) => {
+  const handleInstantCall = (e: React.FormEvent) => {
+    e.preventDefault();
+    
+    if (!phoneNumber.trim()) {
       toast({
         variant: 'destructive',
-        title: 'Batch call failed',
-        description: error.message,
+        title: 'Phone number required',
+        description: 'Please enter a phone number to call',
       });
+      return;
     }
-  });
 
-  // CSV file upload mutation
-  const csvUploadMutation = useMutation({
-    mutationFn: api.importCsvFile,
-    onSuccess: (data) => {
-      queryClient.invalidateQueries({ queryKey: ['/api/leads'] });
-      toast({
-        title: 'CSV imported successfully!',
-        description: `Imported: ${data.inserted}, Skipped invalid: ${data.skipped_invalid}, Skipped duplicates: ${data.skipped_duplicates}`,
-      });
-      setIsUploading(false);
-    },
-    onError: (error: any) => {
-      toast({
-        variant: 'destructive',
-        title: 'CSV import failed',
-        description: error.message,
-      });
-      setIsUploading(false);
-    }
-  });
-
-  const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-
-    setIsUploading(true);
-    csvUploadMutation.mutate(file);
-    event.target.value = '';
+    instantCallMutation.mutate();
   };
 
   const handleSuppressLead = (id: string) => {
     suppressMutation.mutate(id);
-  };
-
-  // Import CSV and start campaign mutation
-  const importCsvAndStartMutation = useMutation({
-    mutationFn: ({ file, campaignData }: { file: File; campaignData: any }) => {
-      console.log('Starting CSV upload with file:', file.name, 'campaign:', campaignData.name);
-      return api.importCsvAndStartCampaign(file, campaignData);
-    },
-    onSuccess: (data) => {
-      console.log('Campaign started successfully:', data);
-      queryClient.invalidateQueries({ queryKey: ['/api/leads'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/campaigns'] });
-      setIsImportAndCallOpen(false);
-      setBatchCallData({ campaignName: '', systemPrompt: '', maxConcurrency: 5 });
-      toast({
-        title: '🎉 Campaign Started!',
-        description: `${data.importSummary?.imported || 0} leads imported. Campaign "${data.campaignId ? 'created' : 'started'}" successfully!`,
-      });
-      setIsUploading(false);
-    },
-    onError: (error: any) => {
-      console.error('Campaign start error details:', error);
-      const errorMessage = error?.message || error?.toString() || 'Unknown error occurred';
-      toast({
-        variant: 'destructive',
-        title: 'Failed to start campaign',
-        description: errorMessage,
-      });
-      setIsUploading(false);
-    }
-  });
-
-  const handleImportAndCall = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (!file) {
-      console.log('No file selected');
-      return;
-    }
-
-    console.log('File selected:', file.name, file.size, 'bytes');
-
-    if (!batchCallData.campaignName.trim()) {
-      toast({
-        variant: 'destructive',
-        title: 'Campaign name required',
-        description: 'Please enter a campaign name for batch calling',
-      });
-      return;
-    }
-
-    setIsUploading(true);
-    
-    const campaignData = {
-      name: batchCallData.campaignName,
-      system_prompt: batchCallData.systemPrompt || undefined,
-      max_concurrency: batchCallData.maxConcurrency,
-      window_start: "09:00",
-      window_end: "18:00"
-    };
-
-    console.log('Submitting campaign data:', campaignData);
-    importCsvAndStartMutation.mutate({ file, campaignData });
-    event.target.value = '';
   };
 
   return (
@@ -215,195 +106,100 @@ export default function LeadsPage() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900">Leads</h1>
-          <p className="text-gray-600">Manage your contact database</p>
+          <h1 className="text-3xl font-bold text-gray-900">Make a Call</h1>
+          <p className="text-gray-600">Call any number with AI instantly</p>
         </div>
       </div>
 
-      {/* Upload Section - ElevenLabs Style */}
-      <Card className="bg-gradient-to-r from-blue-50 to-indigo-50 border-2 border-dashed border-blue-200">
-        <CardContent className="p-8">
-          <div className="text-center space-y-6">
-            <div className="mx-auto w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center">
-              <Upload className="h-8 w-8 text-blue-600" />
-            </div>
-            
-            <div>
-              <h2 className="text-2xl font-bold text-gray-900 mb-2">Upload Your Leads</h2>
-              <p className="text-gray-600 max-w-2xl mx-auto">
-                Upload a CSV file to import leads, or use Import & Call to start an AI calling campaign immediately
+      {/* Instant Call Card */}
+      <Card className="border-2">
+        <CardContent className="p-12">
+          <form onSubmit={handleInstantCall} className="max-w-2xl mx-auto space-y-6">
+            <div className="text-center mb-8">
+              <div className="mx-auto w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center mb-4">
+                <Phone className="h-8 w-8 text-blue-600" />
+              </div>
+              <h2 className="text-2xl font-bold text-gray-900 mb-2">AI Voice Call</h2>
+              <p className="text-gray-600">
+                Enter a phone number and our AI agent will call immediately
               </p>
             </div>
 
-            <div className="flex items-center justify-center space-x-4">
-              {/* Standard CSV Upload */}
+            <div className="space-y-4">
               <div>
-                <input
-                  type="file"
-                  accept=".csv"
-                  onChange={handleFileUpload}
-                  className="hidden"
-                  id="csv-upload"
-                  data-testid="input-csv-upload"
-                />
-                <label htmlFor="csv-upload">
-                  <Button 
-                    size="lg"
-                    variant="outline"
-                    className="cursor-pointer px-8 py-3" 
-                    disabled={isUploading || csvUploadMutation.isPending}
-                    data-testid="button-upload-csv"
-                  >
-                    <FileText className="h-5 w-5 mr-2" />
-                    {isUploading || csvUploadMutation.isPending ? 'Uploading...' : 'Upload CSV'}
-                  </Button>
+                <label htmlFor="phone-input" className="block text-sm font-medium text-gray-700 mb-2">
+                  Phone Number *
                 </label>
+                <Input
+                  id="phone-input"
+                  type="tel"
+                  placeholder="+1 (555) 123-4567"
+                  value={phoneNumber}
+                  onChange={(e) => setPhoneNumber(e.target.value)}
+                  className="h-14 text-lg"
+                  data-testid="input-phone-number"
+                  disabled={instantCallMutation.isPending}
+                />
+                <p className="text-xs text-gray-500 mt-1">
+                  Enter with country code (e.g., +1 for US) or 10-digit number
+                </p>
               </div>
 
-              <div className="text-gray-400 font-medium">OR</div>
+              <div>
+                <label htmlFor="name-input" className="block text-sm font-medium text-gray-700 mb-2">
+                  Contact Name (Optional)
+                </label>
+                <Input
+                  id="name-input"
+                  type="text"
+                  placeholder="John Doe"
+                  value={contactName}
+                  onChange={(e) => setContactName(e.target.value)}
+                  className="h-12"
+                  data-testid="input-contact-name"
+                  disabled={instantCallMutation.isPending}
+                />
+              </div>
 
-              {/* Import & Call */}
-              <Dialog open={isImportAndCallOpen} onOpenChange={setIsImportAndCallOpen}>
-                <DialogTrigger asChild>
-                  <Button size="lg" className="px-8 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700" data-testid="button-import-and-call">
-                    <Zap className="h-5 w-5 mr-2" />
-                    Import & Call with AI
-                  </Button>
-                </DialogTrigger>
-                <DialogContent className="sm:max-w-[500px]">
-                  <DialogHeader>
-                    <DialogTitle className="text-xl font-bold">Import CSV & Start AI Calling</DialogTitle>
-                    <p className="text-sm text-gray-600">
-                      Upload leads and immediately start an AI calling campaign
-                    </p>
-                  </DialogHeader>
-                  
-                  <div className="space-y-4 py-4">
-                    <div>
-                      <label className="block text-sm font-medium mb-2">Campaign Name *</label>
-                      <Input
-                        placeholder="e.g. Q1 Real Estate Outreach"
-                        value={batchCallData.campaignName}
-                        onChange={(e) => setBatchCallData({ ...batchCallData, campaignName: e.target.value })}
-                        data-testid="input-batch-campaign-name"
-                        className="text-base"
-                      />
-                    </div>
+              <div>
+                <label htmlFor="ai-instructions" className="block text-sm font-medium text-gray-700 mb-2">
+                  AI Instructions (Optional)
+                </label>
+                <Textarea
+                  id="ai-instructions"
+                  placeholder="You are a friendly assistant calling to follow up on..."
+                  value={aiInstructions}
+                  onChange={(e) => setAiInstructions(e.target.value)}
+                  className="h-24 resize-none"
+                  data-testid="input-ai-instructions"
+                  disabled={instantCallMutation.isPending}
+                />
+                <p className="text-xs text-gray-500 mt-1">
+                  Customize how the AI agent should behave during the call
+                </p>
+              </div>
 
-                    <div>
-                      <label className="block text-sm font-medium mb-2">AI Instructions (Optional)</label>
-                      <Textarea
-                        placeholder="You are a friendly sales assistant calling about real estate opportunities. Be conversational and helpful..."
-                        value={batchCallData.systemPrompt}
-                        onChange={(e) => setBatchCallData({ ...batchCallData, systemPrompt: e.target.value })}
-                        className="h-24 text-base"
-                        data-testid="input-batch-system-prompt"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-sm font-medium mb-2">Max Concurrent Calls</label>
-                      <Input
-                        type="number"
-                        min="1"
-                        max="20"
-                        value={batchCallData.maxConcurrency}
-                        onChange={(e) => setBatchCallData({ ...batchCallData, maxConcurrency: parseInt(e.target.value) })}
-                        data-testid="input-batch-concurrency"
-                        className="text-base"
-                      />
-                    </div>
-
-                    <div className="border-t pt-6">
-                      <div 
-                        className="bg-gray-50 border-2 border-dashed border-gray-300 rounded-lg p-8 text-center hover:bg-gray-100 transition-colors cursor-pointer"
-                        onDragOver={(e) => {
-                          e.preventDefault();
-                          e.currentTarget.classList.add('border-blue-400', 'bg-blue-50');
-                        }}
-                        onDragLeave={(e) => {
-                          e.preventDefault();
-                          e.currentTarget.classList.remove('border-blue-400', 'bg-blue-50');
-                        }}
-                        onDrop={(e) => {
-                          e.preventDefault();
-                          e.currentTarget.classList.remove('border-blue-400', 'bg-blue-50');
-                          const files = e.dataTransfer.files;
-                          if (files.length > 0) {
-                            const file = files[0];
-                            if (file.type === 'text/csv' || file.name.endsWith('.csv')) {
-                              if (!batchCallData.campaignName.trim()) {
-                                toast({
-                                  variant: 'destructive',
-                                  title: 'Campaign name required',
-                                  description: 'Please enter a campaign name first',
-                                });
-                                return;
-                              }
-                              setIsUploading(true);
-                              const campaignData = {
-                                name: batchCallData.campaignName,
-                                system_prompt: batchCallData.systemPrompt || undefined,
-                                max_concurrency: batchCallData.maxConcurrency,
-                                window_start: "09:00",
-                                window_end: "18:00"
-                              };
-                              importCsvAndStartMutation.mutate({ file, campaignData });
-                            } else {
-                              toast({
-                                variant: 'destructive',
-                                title: 'Invalid file type',
-                                description: 'Please upload a CSV file',
-                              });
-                            }
-                          }
-                        }}
-                      >
-                        <input
-                          type="file"
-                          accept=".csv"
-                          onChange={handleImportAndCall}
-                          className="hidden"
-                          id="csv-import-and-call"
-                          data-testid="input-csv-import-and-call"
-                        />
-                        <label htmlFor="csv-import-and-call" className="cursor-pointer block">
-                          <div>
-                            <Upload className="h-12 w-12 text-gray-400 mx-auto mb-4" />
-                            <p className="text-gray-600 mb-4">Drop your CSV file here or click to browse</p>
-                            <Button 
-                              className="w-full cursor-pointer bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700" 
-                              disabled={isUploading || importCsvAndStartMutation.isPending || !batchCallData.campaignName.trim()}
-                              data-testid="button-upload-and-call"
-                              size="lg"
-                              type="button"
-                            >
-                              <Zap className="h-5 w-5 mr-2" />
-                              {isUploading || importCsvAndStartMutation.isPending ? 'Starting Campaign...' : 'Upload CSV & Start Calling'}
-                            </Button>
-                          </div>
-                        </label>
-                      </div>
-                    </div>
-
-                    <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
-                      <div className="text-sm text-blue-800 space-y-1">
-                        <p className="font-medium">📋 Requirements:</p>
-                        <p>• CSV must contain "name" and "phone" columns</p>
-                        <p>• Calls start immediately after upload</p>
-                        <p>• AI will call within business hours (9 AM - 6 PM)</p>
-                        <p>• Powered by advanced AI voice technology</p>
-                      </div>
-                    </div>
-                  </div>
-                </DialogContent>
-              </Dialog>
+              <Button
+                type="submit"
+                size="lg"
+                className="w-full h-14 text-lg bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700"
+                disabled={instantCallMutation.isPending || !phoneNumber.trim()}
+                data-testid="button-start-call"
+              >
+                <Phone className="h-5 w-5 mr-2" />
+                {instantCallMutation.isPending ? 'Initiating Call...' : 'Start AI Call'}
+              </Button>
             </div>
 
-            <div className="text-sm text-gray-500">
-              Supports CSV files with name, phone, notes, and tags columns
+            <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mt-6">
+              <div className="text-sm text-blue-800 space-y-1">
+                <p className="font-medium">ℹ️ How it works:</p>
+                <p>• AI agent calls the number immediately</p>
+                <p>• Powered by ElevenLabs voice technology</p>
+                <p>• View call details in Call History</p>
+              </div>
             </div>
-          </div>
+          </form>
         </CardContent>
       </Card>
 
@@ -475,13 +271,7 @@ export default function LeadsPage() {
             <div className="p-12 text-center">
               <FileText className="h-12 w-12 text-gray-400 mx-auto mb-4" />
               <h3 className="text-lg font-medium text-gray-900 mb-2">No leads yet</h3>
-              <p className="text-gray-600 mb-4">Upload a CSV file to get started with your leads</p>
-              <label htmlFor="csv-upload">
-                <Button className="cursor-pointer">
-                  <Upload className="h-4 w-4 mr-2" />
-                  Upload CSV
-                </Button>
-              </label>
+              <p className="text-gray-600">Make your first call above to create a lead</p>
             </div>
           ) : (
             <Table>

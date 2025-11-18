@@ -917,6 +917,92 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Instant call endpoint - call a single phone number immediately
+  app.post("/api/calls/instant", requireAuth, requireActiveSubscription, async (req, res) => {
+    try {
+      const { phone, name, systemPrompt } = req.body;
+
+      // Validation
+      if (!phone || !phone.trim()) {
+        return res.status(400).json({ message: "Phone number is required" });
+      }
+
+      // Normalize phone number to E.164 format
+      let normalizedPhone;
+      try {
+        normalizedPhone = normalizePhone(phone.trim());
+      } catch (error) {
+        return res.status(400).json({ message: "Invalid phone number format" });
+      }
+
+      // Check if phone is suppressed
+      const isSuppressed = await storage.isPhoneSuppressed(req.userId, normalizedPhone);
+      if (isSuppressed) {
+        return res.status(400).json({ message: "This phone number is on your suppression list" });
+      }
+
+      // Create or find lead
+      const leadData = {
+        userId: req.userId,
+        name: name?.trim() || 'Instant Call Lead',
+        phone: normalizedPhone,
+        notes: 'Created via instant call',
+        tags: ['instant-call'],
+        suppressed: false
+      };
+
+      const lead = await storage.createLead(leadData);
+
+      // Create a temporary campaign for this instant call
+      const campaignData = {
+        id: crypto.randomUUID(),
+        user_id: req.userId,
+        name: `Instant Call - ${normalizedPhone}`,
+        agent_preset_id: null,
+        system_prompt: systemPrompt || null,
+        max_concurrency: 1,
+        window_start: '00:00',
+        window_end: '23:59',
+        status: 'running' as const,
+        created_at: new Date(),
+        updated_at: new Date()
+      };
+
+      const campaign = await storage.createCampaign(campaignData);
+
+      // Create call job for this lead
+      const jobData = {
+        id: crypto.randomUUID(),
+        campaign_id: campaign.id,
+        lead_id: lead.id,
+        status: 'pending',
+        attempts: 0,
+        last_error: null,
+        scheduled_at: null,
+        created_at: new Date(),
+        updated_at: new Date()
+      };
+
+      const callJob = await storage.createCallJob(jobData);
+
+      // Trigger dispatcher to start the call immediately
+      await dispatcher.processJobs();
+
+      res.json({
+        success: true,
+        message: `Initiating call to ${normalizedPhone}`,
+        callJobId: callJob.id,
+        campaignId: campaign.id,
+        leadId: lead.id,
+        phone: normalizedPhone
+      });
+
+    } catch (error) {
+      console.error('Instant call error:', error);
+      res.status(500).json({ message: "Failed to initiate call" });
+    }
+  });
+
   // Campaigns endpoints
   app.get("/api/campaigns", requireAuth, requireActiveSubscription, async (req, res) => {
     try {

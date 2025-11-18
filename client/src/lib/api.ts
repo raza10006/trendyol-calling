@@ -79,6 +79,10 @@ export const api = {
   suppressLead: (id: string) => 
     apiRequest("POST", `/api/leads/${id}/suppress`),
 
+  // Instant call - call a single phone number immediately
+  instantCall: (phone: string, name?: string, systemPrompt?: string) => 
+    apiRequest("POST", "/api/calls/instant", { phone, name, systemPrompt }),
+
   // Campaigns
   getCampaigns: () => 
     apiRequest("GET", "/api/campaigns"),
