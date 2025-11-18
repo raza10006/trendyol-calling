@@ -1,0 +1,386 @@
+PROMPT FOR REPLIT AGENT
+
+You are editing an existing Replit project called Mashreq-UAE-Outbound-Portal.
+Right now this codebase is a DialFlow-style SaaS dialer with:
+
+React client under client/
+
+Express server under server/
+
+Supabase based storage in server/storage.ts, server/auth.ts, shared/schema.ts, supabase/
+
+Twilio + ElevenLabs outbound calling and diagnostics in server/routes.ts and server/dispatcher.ts
+
+Login, pricing pages, campaigns, CSV lead upload, etc.
+
+I want you to simplify this entire project into a single-screen Mashreq Dubai Outbound Caller with a very simple UI and backend, while reusing the existing ElevenLabs/Twilio wiring where useful.
+
+There is no need for Supabase, auth, users, campaigns or CSV uploads anymore.
+
+1. High level goal
+
+Turn this repo into a single-page Mashreq Dubai outbound calling portal with this behavior:
+
+The home page (/) shows a Mashreq-branded card in the center.
+
+User selects a country code and enters a phone number.
+
+User clicks a button labeled “Receive Call”.
+
+The backend calls ElevenLabs outbound calling API using a hard coded agent id (I will put the value of ELEVENLABS_AGENT_ID in .env).
+
+Show call status: Idle / Dialing / Ringing / In Progress / Completed / No Answer / Error in a small status panel.
+
+Once the call finishes, fetch from ElevenLabs the conversation transcription and summary and display it in a section below the call card.
+
+On a new call or page refresh, clear the previous transcription and show the new one when ready.
+
+This is purely a demo portal. No login, no multi user, no dashboards.
+
+2. Remove unused SaaS / Supabase / auth
+
+Simplify the project structure:
+
+Remove or completely stop using:
+
+Supabase and database code:
+
+server/storage.ts
+
+server/supabase.ts
+
+shared/schema.ts (only keep types if you really want, but not required)
+
+supabase/ folder and migrations
+
+Auth and subscription:
+
+server/auth.ts
+
+Any requireAuth, requireActiveSubscription middlewares in server/routes.ts
+
+Auth / pricing / dashboard related React pages and components under client/src/pages and client/src/components such as:
+
+pages/marketing/*
+
+pages/auth/*
+
+pages/app/*
+
+Any AuthProvider, ProtectedRoute, user menu, etc.
+
+Campaign, results, CSV upload and batch job logic:
+
+routes related to /api/campaigns, /api/leads, /api/calls/batch, queueing with dispatcher, etc.
+
+Keep the basic Express server setup in server/index.ts and server/routes.ts, but drastically clean routes.ts so it only exposes a small set of endpoints for this new portal.
+
+In .env.example and .env, remove Supabase variables. Keep only:
+
+PORT
+
+ELEVENLABS_API_KEY
+
+ELEVENLABS_AGENT_ID
+
+TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN and TWILIO_PHONE_NUMBER only if needed by the ElevenLabs integration or Twilio test, otherwise optional.
+
+Anything needed for your standard Express / Vite dev server.
+
+Make sure the app still runs locally with npm run dev or the current command, but without any dependency on Supabase.
+
+3. Backend: new minimal API for Mashreq outbound test call
+
+Create a very small backend API in server/routes.ts:
+
+3.1 Endpoints
+
+Implement these endpoints:
+
+POST /api/outbound-call
+
+Body JSON:
+
+{
+  "countryCode": "+971",
+  "phoneNumber": "501234567"
+}
+
+
+Combine into an E.164 phone: e.g. +971501234567 (strip spaces and non-digit characters).
+
+Validate basic format. If invalid, return 400 with { error: "Invalid phone number" }.
+
+Use process.env.ELEVENLABS_AGENT_ID as the hard coded agent id.
+
+Call the ElevenLabs outbound call API that powers the “Outbound Call” feature in their dashboard. Use the official endpoint from ElevenLabs documentation (for example, something like):
+
+const response = await fetch("https://api.elevenlabs.io/v1/conversational-calls/outbound", {
+  method: "POST",
+  headers: {
+    "Content-Type": "application/json",
+    "xi-api-key": process.env.ELEVENLABS_API_KEY!,
+  },
+  body: JSON.stringify({
+    agent_id: process.env.ELEVENLABS_AGENT_ID,
+    phone_number: e164Number,
+    metadata: {
+      source: "Mashreq Dubai Outbound Portal"
+    }
+  }),
+});
+
+
+From the ElevenLabs response, return to the frontend:
+
+{
+  "success": true,
+  "conversationId": "<conversation_id_from_elevenlabs>",
+  "initialStatus": "<status_if_returned>"
+}
+
+
+If ElevenLabs returns an error, map it to { success: false, error: "..." } with a 500 status.
+
+GET /api/call-status/:conversationId
+
+Given a conversation id, call the appropriate ElevenLabs endpoint to retrieve its current status, for example:
+
+a conversations or calls status endpoint that returns state like in_progress, completed, no_answer, failed.
+
+Map ElevenLabs statuses to a friendly enum:
+
+dialing, ringing, in_progress, completed, no_answer, error.
+
+Return JSON:
+
+{
+  "status": "completed",
+  "rawStatus": "whatever_eleven_labs_returns"
+}
+
+
+GET /api/transcription/:conversationId
+
+After the call is completed, call the ElevenLabs API that returns:
+
+the full transcript of the conversation
+
+a summary or insights (if available)
+
+Shape the response as:
+
+{
+  "summary": "Short natural language summary of the call",
+  "messages": [
+    {
+      "role": "agent" | "user",
+      "text": "Hello my name is Emir from Mashreq Dubai..."
+    },
+    ...
+  ],
+  "durationSeconds": 172,
+  "startedAt": "...",
+  "endedAt": "..."
+}
+
+
+If summary is not directly provided, build a simple text summary from high level metadata in the response.
+
+Ensure all ElevenLabs calls use xi-api-key from process.env.ELEVENLABS_API_KEY and that the key is never exposed on the client.
+
+You can reuse utility code from server/dispatcher.ts (like phone normalization) but do not pull in its Supabase or queueing logic.
+
+4. Frontend: replace the entire UI with a single Mashreq page
+
+The React app currently uses client/src/App.tsx with routes, auth, layout, etc.
+Replace this with a simple structure:
+
+client/src/App.tsx:
+
+Remove all routing, ProtectedRoute, AuthProvider, marketing pages, etc.
+
+Export a single component <MashreqOutboundPage />.
+
+The app will always render this page at /.
+
+client/src/main.tsx:
+
+Keep the React root bootstrap, but just render <App /> in #root.
+
+Create a new component, e.g. client/src/pages/MashreqOutboundPage.tsx (or just inline in App.tsx), with this layout:
+
+Layout spec
+
+Full height viewport, lightly tinted background in Mashreq tone.
+
+Centered card (max-width ~600px) with soft shadow and rounded corners.
+
+Top left of the card: Mashreq NEO logo (reuse the existing logo asset or text “mashreq NEO” with similar typography).
+
+Card title:
+“Mashreq Dubai AI Outbound Caller”
+
+Subtitle in English:
+“Enter a phone number to receive a call from Mashreq Dubai.”
+
+Subtitle in Arabic under it (you can hardcode this):
+"أدخل رقم هاتفك لاستقبال مكالمة من بنك المشرق"
+
+Inside the card
+
+Country code selector + phone input
+
+Country code dropdown (+971 preselected but allow other common codes).
+
+Text input for phone number.
+
+Basic validation with error message under the input if invalid.
+
+Call button
+
+Big orange button:
+
+Label: “Receive Call”
+
+Full width, rounded, using Mashreq orange from the existing theme.
+
+Disabled while there is an ongoing request.
+
+On click:
+
+Clear previous summary/transcript, set status to dialing.
+
+Call POST /api/outbound-call.
+
+On success, store conversationId in state and start polling /api/call-status/:conversationId every 2 seconds.
+
+On error, show toast / inline error and set status to error.
+
+Status panel
+
+Small horizontal status bar under the button:
+
+Label: “Call status”
+
+Badge showing one of:
+
+Idle
+
+Dialing
+
+Ringing
+
+In Progress
+
+Completed
+
+No Answer
+
+Error
+
+Use simple color coding similar to ElevenLabs:
+
+Idle: grey
+
+Dialing / Ringing / In Progress: blue
+
+Completed: green
+
+No Answer: amber
+
+Error: red
+
+Transcription & summary section
+
+Separate card or section below the main call card with title:
+“View transcription and summary of the call once completed”
+
+While no transcript is available yet:
+
+Show a friendly placeholder:
+“No completed call yet. Place a call and the transcription will appear here after it ends.”
+
+When call is completed and /api/transcription/:conversationId responds:
+
+Show:
+
+A “Call Summary” box with a short paragraph.
+
+A scrollable transcript area showing messages in chat bubble style:
+
+Align agent messages on the left with a small label “Mashreq Agent”.
+
+Align user messages on the right with a small label “Customer”.
+
+Optional metadata line: Duration: X min Y sec.
+
+Reset behavior
+
+When the user initiates another call, clear:
+
+previous summary
+
+previous transcript
+
+mark status as dialing again
+
+When page is refreshed, state resets to idle by default.
+
+Styling
+
+Use Tailwind classes already configured in tailwind.config.ts if present.
+
+Match the existing Mashreq theme from the screenshots:
+
+Light peach / off white background.
+
+Mashreq orange for primary button and hero icon.
+
+Keep the design clean and bank-grade. No ElevenLabs branding anywhere on the page.
+
+5. Clean up dependencies and scripts
+
+Remove dependencies that are only for auth / Supabase / marketing if unused.
+
+Keep dependencies needed for:
+
+React
+
+React DOM
+
+TypeScript
+
+Vite
+
+Express
+
+node-fetch or built-in fetch
+
+twilio (only if truly needed)
+
+Ensure package.json scripts like dev, build, start still work for:
+
+dev: concurrently run Vite client and Express backend or use the existing setup.
+
+production: serve the built client from Express.
+
+6. Final checks
+
+When you are done, the project should behave like this:
+
+Hitting the root URL loads a single Mashreq Dubai Outbound Caller page.
+
+There is no login, no registration, no CSV upload, no dashboards.
+
+I enter a phone number and click “Receive Call”.
+
+A real ElevenLabs outbound call is initiated using the agent id from ELEVENLABS_AGENT_ID.
+
+I see status transitions from Dialing to In Progress to Completed (or No Answer / Error).
+
+After the call finishes, a summary and full transcript appear in the section below.
+
+Triggering another call clears the previous transcript and shows the new one when ready.
+
+Please implement all of this end to end in this repo now.
