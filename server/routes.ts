@@ -53,10 +53,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
+      // Get phone number ID from environment (Twilio phone number imported into ElevenLabs)
+      const phoneNumberId = process.env.ELEVENLABS_PHONE_NUMBER_ID;
+
+      if (!phoneNumberId) {
+        return res.status(500).json({
+          success: false,
+          error: "ELEVENLABS_PHONE_NUMBER_ID not configured. Please import a Twilio phone number into ElevenLabs and add the phone_number_id to your environment secrets."
+        });
+      }
+
       console.log(`📞 Initiating outbound call to ${e164Number}`);
 
-      // Call ElevenLabs outbound call API
-      const response = await fetch("https://api.elevenlabs.io/v1/convai/conversation", {
+      // Call ElevenLabs outbound call API (Twilio integration)
+      const response = await fetch("https://api.elevenlabs.io/v1/convai/conversation/twilio/outbound-call", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -64,10 +74,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         },
         body: JSON.stringify({
           agent_id: agentId,
-          mode: {
-            type: "public_telephony",
-            number: e164Number,
-          },
+          phone_number_id: phoneNumberId,
+          to: e164Number,
         }),
       });
 
