@@ -148,8 +148,12 @@ class MemoryStorage implements IStorage {
 
   async createUser(user: InsertUserApp): Promise<UserApp> {
     const newUser: UserApp = {
-      ...user,
       id: crypto.randomUUID(),
+      email: user.email,
+      plan: user.plan ?? null,
+      isActiveSubscriber: user.isActiveSubscriber ?? null,
+      bookingLink: user.bookingLink ?? null,
+      twilioPhone: user.twilioPhone ?? null,
       createdAt: new Date()
     };
     this.users.push(newUser);
@@ -175,8 +179,13 @@ class MemoryStorage implements IStorage {
 
   async createLead(lead: InsertLead): Promise<Lead> {
     const newLead: Lead = {
-      ...lead,
       id: crypto.randomUUID(),
+      name: lead.name ?? null,
+      userId: lead.userId ?? null,
+      phone: lead.phone,
+      notes: lead.notes ?? null,
+      tags: lead.tags ?? null,
+      suppressed: lead.suppressed ?? null,
       createdAt: new Date()
     };
     this.leadsList.push(newLead);
@@ -185,8 +194,13 @@ class MemoryStorage implements IStorage {
 
   async createLeads(leads: InsertLead[]): Promise<Lead[]> {
     const newLeads = leads.map(lead => ({
-      ...lead,
       id: crypto.randomUUID(),
+      name: lead.name ?? null,
+      userId: lead.userId ?? null,
+      phone: lead.phone,
+      notes: lead.notes ?? null,
+      tags: lead.tags ?? null,
+      suppressed: lead.suppressed ?? null,
       createdAt: new Date()
     }));
     this.leadsList.push(...newLeads);
@@ -218,8 +232,15 @@ class MemoryStorage implements IStorage {
 
   async createCampaign(campaign: InsertCampaign): Promise<Campaign> {
     const newCampaign: Campaign = {
-      ...campaign,
       id: crypto.randomUUID(),
+      name: campaign.name,
+      userId: campaign.userId ?? null,
+      agentPresetId: campaign.agentPresetId ?? null,
+      systemPrompt: campaign.systemPrompt ?? null,
+      maxConcurrency: campaign.maxConcurrency ?? null,
+      windowStart: campaign.windowStart ?? null,
+      windowEnd: campaign.windowEnd ?? null,
+      status: campaign.status ?? null,
       createdAt: new Date()
     };
     this.campaignsList.push(newCampaign);
@@ -241,8 +262,13 @@ class MemoryStorage implements IStorage {
 
   async createCallJob(job: InsertCallJob): Promise<CallJob> {
     const newJob: CallJob = {
-      ...job,
       id: crypto.randomUUID(),
+      campaignId: job.campaignId ?? null,
+      leadId: job.leadId ?? null,
+      status: job.status ?? null,
+      attempts: job.attempts ?? null,
+      lastError: job.lastError ?? null,
+      scheduledAt: job.scheduledAt ?? null,
       createdAt: new Date(),
       updatedAt: new Date()
     };
@@ -252,8 +278,13 @@ class MemoryStorage implements IStorage {
 
   async createCallJobs(jobs: InsertCallJob[]): Promise<CallJob[]> {
     const newJobs = jobs.map(job => ({
-      ...job,
       id: crypto.randomUUID(),
+      campaignId: job.campaignId ?? null,
+      leadId: job.leadId ?? null,
+      status: job.status ?? null,
+      attempts: job.attempts ?? null,
+      lastError: job.lastError ?? null,
+      scheduledAt: job.scheduledAt ?? null,
       createdAt: new Date(),
       updatedAt: new Date()
     }));
@@ -276,8 +307,18 @@ class MemoryStorage implements IStorage {
 
   async createCall(call: InsertCall): Promise<Call> {
     const newCall: Call = {
-      ...call,
       id: crypto.randomUUID(),
+      jobId: call.jobId ?? null,
+      twilioCallSid: call.twilioCallSid ?? null,
+      elevenLabsConversationId: call.elevenLabsConversationId ?? null,
+      startedAt: call.startedAt ?? null,
+      endedAt: call.endedAt ?? null,
+      outcome: call.outcome ?? null,
+      recordingUrl: call.recordingUrl ?? null,
+      transcriptText: call.transcriptText ?? null,
+      disposition: call.disposition ?? null,
+      duration: call.duration ?? null,
+      cost: call.cost ?? null,
       createdAt: new Date()
     };
     this.callsList.push(newCall);
@@ -325,7 +366,11 @@ class MemoryStorage implements IStorage {
         lead: lead ? { name: lead.name, phone: lead.phone } : null,
         campaign: campaign ? { name: campaign.name } : null
       };
-    }).sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    }).sort((a, b) => {
+      const bTime = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+      const aTime = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+      return bTime - aTime;
+    });
   }
 
   async isPhoneSuppressed(userId: string, phone: string): Promise<boolean> {
@@ -333,8 +378,12 @@ class MemoryStorage implements IStorage {
   }
 
   async addSuppression(suppression: InsertSuppression): Promise<Suppression> {
-    this.suppressionList.push(suppression);
-    return suppression;
+    const newSuppression: Suppression = {
+      userId: suppression.userId ?? null,
+      phone: suppression.phone ?? null
+    };
+    this.suppressionList.push(newSuppression);
+    return newSuppression;
   }
 
   async createSuppression(suppression: InsertSuppression): Promise<Suppression> {
@@ -542,7 +591,7 @@ export class DatabaseStorage implements IStorage {
     .where(eq(campaigns.userId, userId))
     .orderBy(desc(calls.createdAt));
     
-    return result.map(row => ({
+    return result.map((row: any) => ({
       ...row.call,
       lead: row.lead,
       campaign: row.campaign
