@@ -1,0 +1,196 @@
+You are modifying an existing Mashreq-UAE-Outbound-Portal project on Replit.
+
+I need you to completely fix and overwrite the entire ElevenLabs outbound call backend integration. The current code is broken and is calling the wrong endpoints, causing "detail": "Not Found" errors.
+
+Rewrite the entire backend outbound-call logic using the following exact, correct ElevenLabs API endpoints:
+
+POST https://api.elevenlabs.io/v1/conversational-calls/outbound
+GET  https://api.elevenlabs.io/v1/agents/conversations/{conversationId}
+GET  https://api.elevenlabs.io/v1/agents/conversations/{conversationId}/transcript
+
+STEP 1 — Install Required Dependency
+
+If not already installed, install node-fetch:
+
+npm install node-fetch
+
+STEP 2 — Update Backend Code
+
+Locate the backend routes file (usually server/routes.ts or server/index.ts).
+Remove ANY existing outbound-call code and replace it with the following code EXACTLY.
+
+✅ FULL BACKEND OUTBOUND CALL CODE (USE THIS EXACTLY)
+// -----------------------------------------
+// REQUIRED IMPORTS
+// -----------------------------------------
+import express from "express";
+import fetch from "node-fetch";
+
+const router = express.Router();
+
+// -----------------------------------------
+// ENV VAR CHECK
+// -----------------------------------------
+if (!process.env.ELEVENLABS_API_KEY) {
+  console.error("❌ ELEVENLABS_API_KEY not set");
+}
+if (!process.env.ELEVENLABS_AGENT_ID) {
+  console.error("❌ ELEVENLABS_AGENT_ID not set");
+}
+
+// -----------------------------------------
+// 1. START OUTBOUND CALL
+// -----------------------------------------
+router.post("/api/outbound-call", async (req, res) => {
+  try {
+    const { countryCode, phoneNumber } = req.body;
+
+    // Format + remove spaces
+    const e164 = `${countryCode}${phoneNumber}`.replace(/\s+/g, "");
+
+    console.log("📞 Initiating outbound call to:", e164);
+
+    const payload = {
+      agent_id: process.env.ELEVENLABS_AGENT_ID,
+      phone_number: e164,
+      metadata: {
+        source: "Mashreq Dubai Outbound Portal"
+      }
+    };
+
+    console.log("➡ Sending Payload:", payload);
+
+    const response = await fetch(
+      "https://api.elevenlabs.io/v1/conversational-calls/outbound",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "xi-api-key": process.env.ELEVENLABS_API_KEY
+        },
+        body: JSON.stringify(payload)
+      }
+    );
+
+    const data = await response.json();
+    console.log("⬅ ElevenLabs Response:", data);
+
+    if (!response.ok) {
+      return res.status(500).json({
+        success: false,
+        error: data
+      });
+    }
+
+    // ElevenLabs returns "conversation_id"
+    return res.json({
+      success: true,
+      conversationId: data.conversation_id
+    });
+
+  } catch (err) {
+    console.error("❌ Server Error:", err);
+    return res.status(500).json({
+      success: false,
+      error: "Server error"
+    });
+  }
+});
+
+// -----------------------------------------
+// 2. CHECK CALL STATUS
+// -----------------------------------------
+router.get("/api/call-status/:conversationId", async (req, res) => {
+  const id = req.params.conversationId;
+
+  const url = `https://api.elevenlabs.io/v1/agents/conversations/${id}`;
+  console.log("🔍 Checking status at:", url);
+
+  const response = await fetch(url, {
+    headers: {
+      "xi-api-key": process.env.ELEVENLABS_API_KEY
+    }
+  });
+
+  const data = await response.json();
+  console.log("⬅ Status Response:", data);
+
+  if (!response.ok) {
+    return res.status(500).json({ error: data });
+  }
+
+  return res.json({
+    status: data.status || "unknown",
+    raw: data
+  });
+});
+
+// -----------------------------------------
+// 3. FETCH TRANSCRIPT
+// -----------------------------------------
+router.get("/api/transcription/:conversationId", async (req, res) => {
+  const id = req.params.conversationId;
+
+  const url = `https://api.elevenlabs.io/v1/agents/conversations/${id}/transcript`;
+  console.log("📜 Fetching transcript at:", url);
+
+  const response = await fetch(url, {
+    headers: {
+      "xi-api-key": process.env.ELEVENLABS_API_KEY
+    }
+  });
+
+  const data = await response.json();
+  console.log("⬅ Transcript Response:", data);
+
+  if (!response.ok) {
+    return res.status(500).json({ error: data });
+  }
+
+  return res.json(data);
+});
+
+// -----------------------------------------
+// EXPORT ROUTER
+// -----------------------------------------
+export default router;
+
+STEP 3 — Ensure Backend Uses This Router
+
+In server/index.ts (or equivalent):
+
+import outboundRoutes from "./routes"; // or whatever the file is called
+
+app.use(express.json());
+app.use(outboundRoutes);
+
+
+Remove ANY OTHER routing systems that conflict with these endpoints.
+
+STEP 4 — Ensure Environment Variables Exist
+
+Your .env must include:
+
+ELEVENLABS_API_KEY=YOUR_KEY_HERE
+ELEVENLABS_AGENT_ID=agent_xxxxxxxxxxxxxx
+
+
+Restart the server.
+
+STEP 5 — Verify Logging
+
+The console MUST print:
+
+Payload being sent
+
+Full ElevenLabs response
+
+Status endpoint URL
+
+Transcript endpoint URL
+
+If the agent_id is correct, the call will work.
+
+END OF PROMPT
+
+Execute all changes above.

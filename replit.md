@@ -12,13 +12,20 @@ Preferred communication style: Simple, everyday language.
 
 ## Recent Changes
 
+**November 18, 2025** - Fixed ElevenLabs API Integration
+- Updated to use official ElevenLabs Twilio API endpoints
+- Fixed outbound call endpoint: POST /v1/convai/twilio/outbound-call
+- Fixed status endpoint: GET /v1/agents/conversations/{conversationId}
+- Fixed transcript endpoint: GET /v1/agents/conversations/{conversationId}/transcript
+- Added comprehensive debug logging for all API calls
+- Requires three environment variables: ELEVENLABS_API_KEY, ELEVENLABS_AGENT_ID, ELEVENLABS_PHONE_NUMBER_ID
+
 **November 18, 2025** - Major Simplification
 - Removed all Supabase, database, and authentication dependencies
 - Removed multi-user, campaign management, and lead tracking features
 - Simplified to single-page demo portal focused on outbound calling only
 - Created minimal backend API with three endpoints for call management
 - Implemented Mashreq-branded UI with bilingual support (English/Arabic)
-- Environment variables reduced to only ELEVENLABS_API_KEY and ELEVENLABS_AGENT_ID
 
 ## System Architecture
 
@@ -38,17 +45,21 @@ Preferred communication style: Simple, everyday language.
 ### API Endpoints
 
 1. **POST /api/outbound-call**
-   - Initiates an outbound call via ElevenLabs
+   - Initiates an outbound call via ElevenLabs Twilio integration
    - Accepts: `{ countryCode, phoneNumber }`
+   - Uses: `POST https://api.elevenlabs.io/v1/convai/twilio/outbound-call`
+   - Payload: `{ agent_id, agent_phone_number_id, to_number }`
    - Returns: `{ success, conversationId, initialStatus }`
 
 2. **GET /api/call-status/:conversationId**
    - Polls current call status from ElevenLabs
+   - Uses: `GET https://api.elevenlabs.io/v1/agents/conversations/{conversationId}`
    - Returns: `{ status, rawStatus }`
    - Status values: idle, dialing, ringing, in_progress, completed, no_answer, error
 
 3. **GET /api/transcription/:conversationId**
    - Retrieves call transcript and summary after completion
+   - Uses: `GET https://api.elevenlabs.io/v1/agents/conversations/{conversationId}/transcript`
    - Returns: `{ summary, messages[], durationSeconds, startedAt, endedAt }`
 
 ## External Dependencies
@@ -88,9 +99,12 @@ client/
 Required secrets (stored in Replit Secrets):
 - `ELEVENLABS_API_KEY` - ElevenLabs API authentication key
 - `ELEVENLABS_AGENT_ID` - ElevenLabs conversational agent ID
+- `ELEVENLABS_PHONE_NUMBER_ID` - Twilio phone number ID (imported into ElevenLabs)
 
 Optional:
 - `PORT` - Server port (defaults to 5000)
+
+**Note**: The phone number must be a Twilio number that has been imported into your ElevenLabs account.
 
 ## User Flow
 

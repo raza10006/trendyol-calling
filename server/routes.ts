@@ -45,6 +45,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const agentId = process.env.ELEVENLABS_AGENT_ID;
       const apiKey = process.env.ELEVENLABS_API_KEY;
+      const phoneNumberId = process.env.ELEVENLABS_PHONE_NUMBER_ID;
 
       if (!agentId || !apiKey) {
         return res.status(500).json({ 
@@ -53,15 +54,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
+      if (!phoneNumberId) {
+        return res.status(500).json({
+          success: false,
+          error: "ELEVENLABS_PHONE_NUMBER_ID not configured"
+        });
+      }
+
       const payload = {
         agent_id: agentId,
-        phone_number: e164Number,
-        metadata: {
-          source: "Mashreq Dubai Outbound Portal"
-        }
+        agent_phone_number_id: phoneNumberId,
+        to_number: e164Number
       };
 
-      const endpoint = "https://api.elevenlabs.io/v1/conversational-calls/outbound";
+      const endpoint = "https://api.elevenlabs.io/v1/convai/twilio/outbound-call";
 
       console.log(`📞 Initiating outbound call to ${e164Number}`);
       console.log('🔗 Endpoint URL:', endpoint);
@@ -90,7 +96,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const result = JSON.parse(responseText);
-      const conversationId = result.conversation_id || result.call_id || result.id;
+      
+      if (!result.success) {
+        console.error('❌ ElevenLabs call initiation failed:', result.message);
+        return res.status(500).json({ 
+          success: false, 
+          error: result.message || "Call initiation failed" 
+        });
+      }
+
+      const conversationId = result.conversation_id;
 
       if (!conversationId) {
         console.error('❌ No conversation ID in response');
@@ -101,6 +116,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       console.log(`✅ Call initiated successfully. Conversation ID: ${conversationId}`);
+      console.log(`✅ Twilio Call SID: ${result.callSid || 'N/A'}`);
 
       res.json({
         success: true,
