@@ -1,0 +1,200 @@
+BEGIN PROMPT
+
+You are updating my Replit project Mashreq-UAE-Outbound-Portal.
+Right now the outbound call feature is not working, and ElevenLabs returns:
+
+{"detail": "Not Found"}
+
+
+This means the backend is calling a WRONG or INVALID API endpoint or agent id.
+
+Your task is to COMPLETELY FIX the ElevenLabs outbound call integration and clean the backend.
+
+🔧 1. FIX ELEVENLABS OUTBOUND CALL ENDPOINT
+
+Replace ANY existing outbound-call endpoint with the OFFICIAL ElevenLabs endpoint:
+
+POST https://api.elevenlabs.io/v1/calls/outbound
+
+
+Headers must be:
+
+Content-Type: application/json
+xi-api-key: process.env.ELEVENLABS_API_KEY
+
+
+Payload MUST be EXACTLY:
+
+{
+  "agent_id": "process.env.ELEVENLABS_AGENT_ID",
+  "phone_number": "<E164_NUMBER>",
+  "metadata": {
+    "source": "Mashreq Dubai Outbound Portal"
+  }
+}
+
+
+Make sure:
+
+agent_id is EXACTLY the value from .env
+
+phone_number is concatenated country code + phone
+
+No extra spaces
+
+Must include FULL E.164 format
+
+If the endpoint or payload is not exactly correct, fix it.
+
+🔧 2. FIX BACKEND ROUTES COMPLETELY
+
+In server/routes.ts, completely replace outbound logic with:
+
+POST /api/outbound-call
+
+Steps:
+
+Accept { countryCode, phoneNumber }
+
+Validate format
+
+Build const fullNumber = \${countryCode}${phoneNumber}`;`
+
+Make the ElevenLabs request
+
+If ElevenLabs returns status 404 or {"detail": "Not Found"}, log full response
+
+Return to client:
+
+{
+  "success": true,
+  "conversation_id": "...",
+  "status": "dialing"
+}
+
+
+If failure:
+
+{
+  "success": false,
+  "error": "ElevenLabs error message"
+}
+
+
+Add console logs showing the FULL ElevenLabs response.
+
+🔧 3. FIX CONVERSATION STATUS ENDPOINT
+
+Create:
+
+GET /api/call-status/:conversationId
+
+Correct ElevenLabs endpoint:
+
+GET https://api.elevenlabs.io/v1/calls/{conversationId}
+
+
+Return:
+
+status
+
+raw ElevenLabs status
+
+🔧 4. FIX TRANSCRIPTION ENDPOINT
+
+Correct endpoint:
+
+GET https://api.elevenlabs.io/v1/calls/{conversationId}/transcript
+
+
+Parse into:
+
+{
+  "summary": "...",
+  "messages": [...],
+  "duration": ...
+}
+
+🔧 5. CLEAN BACKEND
+
+Remove unused:
+
+Supabase imports
+
+Supabase routing
+
+Batch calling logic
+
+Campaigns logic
+
+Twilio logic (ONLY if not required)
+
+Authentication middlewares
+
+Any unused utilities
+
+Ensure backend has ONLY:
+
+/api/outbound-call
+/api/call-status/:id
+/api/transcription/:id
+
+🎨 6. FRONTEND FIXES
+
+Make sure front-end:
+
+Calls correct backend routes
+
+Shows status properly
+
+Clears transcription on new call
+
+Displays summary and transcript cleanly
+
+Do NOT change the Mashreq Dubai theme.
+
+🧪 7. ADD DEBUG LOGGING
+
+Add logs:
+
+console.log("Sending outbound call:", payload);
+console.log("ElevenLabs response:", data);
+console.error("ElevenLabs error:", err);
+
+
+During deployment, logs are allowed.
+
+🔥 8. FINAL VALIDATION TESTS
+
+After fixing everything, run these on Replit:
+
+Test 1:
+
+Send:
+Country: +971
+Number: 501234567
+
+Expected:
+
+server logs outbound payload
+
+ElevenLabs returns conversation ID
+
+UI shows “Dialing”
+
+Test 2:
+
+Wait 2–3 seconds
+status should change to “in_progress” or “completed”
+
+Test 3:
+
+After call finishes:
+
+transcription section updates
+
+summary appears
+
+If ANY error appears in console, fix automatically.
+
+END PROMPT

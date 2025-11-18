@@ -53,33 +53,29 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
-      // Get phone number ID from environment (Twilio phone number imported into ElevenLabs)
-      const phoneNumberId = process.env.ELEVENLABS_PHONE_NUMBER_ID;
-
-      if (!phoneNumberId) {
-        return res.status(500).json({
-          success: false,
-          error: "ELEVENLABS_PHONE_NUMBER_ID not configured. Please import a Twilio phone number into ElevenLabs and add the phone_number_id to your environment secrets."
-        });
-      }
+      const payload = {
+        agent_id: agentId,
+        phone_number: e164Number,
+        metadata: {
+          source: "Mashreq Dubai Outbound Portal"
+        }
+      };
 
       console.log(`📞 Initiating outbound call to ${e164Number}`);
+      console.log('Sending payload to ElevenLabs:', JSON.stringify(payload, null, 2));
 
-      // Call ElevenLabs outbound call API (Twilio integration)
-      const response = await fetch("https://api.elevenlabs.io/v1/convai/conversation/twilio/outbound-call", {
+      // Call ElevenLabs outbound call API
+      const response = await fetch("https://api.elevenlabs.io/v1/calls/outbound", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           "xi-api-key": apiKey,
         },
-        body: JSON.stringify({
-          agent_id: agentId,
-          phone_number_id: phoneNumberId,
-          to: e164Number,
-        }),
+        body: JSON.stringify(payload),
       });
 
       const responseText = await response.text();
+      console.log('ElevenLabs response:', responseText);
 
       if (!response.ok) {
         console.error(`❌ ElevenLabs API error: ${response.status} - ${responseText}`);
@@ -90,7 +86,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const result = JSON.parse(responseText);
-      const conversationId = result.conversation_id || result.id;
+      const conversationId = result.conversation_id || result.call_id || result.id;
 
       if (!conversationId) {
         console.error('❌ No conversation ID in response');
@@ -127,8 +123,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(500).json({ error: "ElevenLabs API key not configured" });
       }
 
-      // Fetch conversation details from ElevenLabs
-      const response = await fetch(`https://api.elevenlabs.io/v1/convai/conversations/${conversationId}`, {
+      // Fetch call status from ElevenLabs
+      const response = await fetch(`https://api.elevenlabs.io/v1/calls/${conversationId}`, {
         headers: {
           "xi-api-key": apiKey,
         },
@@ -199,8 +195,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(500).json({ error: "ElevenLabs API key not configured" });
       }
 
-      // Fetch conversation details from ElevenLabs
-      const response = await fetch(`https://api.elevenlabs.io/v1/convai/conversations/${conversationId}`, {
+      // Fetch call transcript from ElevenLabs
+      const response = await fetch(`https://api.elevenlabs.io/v1/calls/${conversationId}/transcript`, {
         headers: {
           "xi-api-key": apiKey,
         },
