@@ -12,12 +12,23 @@ import {
 } from "@shared/schema";
 import { eq, and, desc, count, sql } from "drizzle-orm";
 
-// For now, use MemoryStorage to ensure functionality works
-// Database integration can be added later when properly configured
+// Initialize database connection
 let db: any = null;
 let isDbConnected = false;
 
-console.log("Using MemoryStorage for reliable functionality");
+try {
+  if (process.env.DATABASE_URL) {
+    const client = postgres(process.env.DATABASE_URL);
+    db = drizzle(client);
+    isDbConnected = true;
+    console.log("✅ Connected to PostgreSQL database");
+  } else {
+    console.log("⚠️ DATABASE_URL not set, using MemoryStorage");
+  }
+} catch (error: any) {
+  console.error("❌ Failed to connect to database:", error.message);
+  console.log("Falling back to MemoryStorage");
+}
 
 export interface IStorage {
   // Users
@@ -599,6 +610,6 @@ export class DatabaseStorage implements IStorage {
   }
 }
 
-// Use MemoryStorage for reliable functionality
-const storage: IStorage = new MemoryStorage();
+// Use DatabaseStorage if connected, otherwise fall back to MemoryStorage
+const storage: IStorage = isDbConnected ? new DatabaseStorage() : new MemoryStorage();
 export { storage };

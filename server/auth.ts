@@ -26,17 +26,22 @@ export const requireAuth = async (req: Request, res: Response, next: NextFunctio
     
     // Handle development mode with mock auth
     if (token === 'dev-token') {
-      // Mock user for development
-      req.userId = 'user_123';
+      // Mock user for development (using a valid UUID)
+      const devUserId = '00000000-0000-0000-0000-000000000001';
+      req.userId = devUserId;
       req.userEmail = 'john@example.com';
       
       // Ensure users_app record exists (upsert)
-      await ensureUserRecord('user_123', 'john@example.com');
+      await ensureUserRecord(devUserId, 'john@example.com');
       
       return next();
     }
     
     // Verify JWT token with Supabase in production
+    if (!supabase) {
+      return res.status(401).json({ message: 'Authentication not configured' });
+    }
+    
     const { data: { user }, error } = await supabase.auth.getUser(token);
     
     if (error || !user) {
@@ -91,8 +96,8 @@ async function ensureUserRecord(userId: string, email: string) {
         id: userId,
         email: email,
         twilioPhone: '+19789499707', // Real registered ElevenLabs/Twilio number
-        subscriptionStatus: 'active',
-        createdAt: new Date(),
+        isActiveSubscriber: true,
+        plan: 'pro',
       });
       console.log('✅ Created user record:', userId);
     } else if (user.twilioPhone !== '+19789499707') {
