@@ -35,7 +35,12 @@ export default function MashreqOutboundPage() {
 
   // Poll for call status
   useEffect(() => {
-    if (!conversationId || callStatus === 'completed' || callStatus === 'no_answer' || callStatus === 'error') {
+    if (!conversationId) {
+      return;
+    }
+
+    // Don't poll if we're already in a terminal state
+    if (callStatus === 'completed' || callStatus === 'no_answer' || callStatus === 'error') {
       return;
     }
 
@@ -44,10 +49,11 @@ export default function MashreqOutboundPage() {
         const response = await fetch(`/api/call-status/${conversationId}`);
         if (response.ok) {
           const data = await response.json();
-          setCallStatus(data.status as CallStatus);
+          const newStatus = data.status as CallStatus;
+          setCallStatus(newStatus);
 
-          // If call is completed, fetch transcription
-          if (data.status === 'completed') {
+          // If call reached a terminal state, fetch transcription
+          if (newStatus === 'completed') {
             fetchTranscription(conversationId);
           }
         }
