@@ -48,13 +48,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.log("➡ PAYLOAD BEING SENT TO ELEVENLABS:");
       console.log(JSON.stringify(payload, null, 2));
 
+      const apiKey = process.env.ELEVENLABS_API_KEY;
+      
+      if (!apiKey) {
+        return res.status(500).json({
+          success: false,
+          error: "ElevenLabs API key not configured"
+        });
+      }
+
       const response = await fetch(
         "https://api.elevenlabs.io/v1/conversational-calls/outbound",
         {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
-            "xi-api-key": process.env.ELEVENLABS_API_KEY
+            "xi-api-key": apiKey
           },
           body: JSON.stringify(payload)
         }

@@ -287,9 +287,30 @@ export default function MashreqOutboundPage() {
         });
       } else {
         setCallStatus('error');
+        
+        // Extract error message from nested error object
+        let errorMessage = "Failed to initiate call";
+        if (data.error) {
+          if (typeof data.error === "string") {
+            errorMessage = data.error;
+          } else if (data.error.detail) {
+            if (typeof data.error.detail === "string") {
+              errorMessage = data.error.detail;
+            } else if (data.error.detail.message) {
+              errorMessage = data.error.detail.message;
+            } else {
+              errorMessage = JSON.stringify(data.error.detail);
+            }
+          } else if (data.error.message) {
+            errorMessage = data.error.message;
+          } else {
+            errorMessage = JSON.stringify(data.error);
+          }
+        }
+        
         toast({
           title: "Error",
-          description: data.error || "Failed to initiate call",
+          description: errorMessage,
           variant: "destructive"
         });
       }
