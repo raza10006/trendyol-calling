@@ -32,103 +32,55 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
-      // Normalize to E.164 format
-      const e164Number = normalizePhone(countryCode, phoneNumber);
+      // Format E.164 and remove spaces
+      const e164 = `${countryCode}${phoneNumber}`.replace(/\s+/g, "");
 
-      // Basic validation - must start with + and have at least 10 digits
-      if (!e164Number.startsWith('+') || e164Number.length < 11) {
-        return res.status(400).json({ 
-          success: false, 
-          error: "Invalid phone number format" 
-        });
-      }
-
-      const agentId = process.env.ELEVENLABS_AGENT_ID;
-      const apiKey = process.env.ELEVENLABS_API_KEY;
-      const phoneNumberId = process.env.ELEVENLABS_PHONE_NUMBER_ID;
-
-      if (!agentId || !apiKey) {
-        return res.status(500).json({ 
-          success: false, 
-          error: "ElevenLabs credentials not configured" 
-        });
-      }
-
-      if (!phoneNumberId) {
-        return res.status(500).json({
-          success: false,
-          error: "ELEVENLABS_PHONE_NUMBER_ID not configured"
-        });
-      }
+      console.log("📞 Outbound Number:", e164);
 
       const payload = {
-        agent_id: agentId,
-        agent_phone_number_id: phoneNumberId,
-        to_number: e164Number
+        agent_id: process.env.ELEVENLABS_AGENT_ID,
+        phone_number: e164,
+        metadata: {
+          source: "Mashreq Dubai Outbound Portal"
+        }
       };
 
-      const endpoint = "https://api.elevenlabs.io/v1/convai/twilio/outbound-call";
+      console.log("➡ PAYLOAD BEING SENT TO ELEVENLABS:");
+      console.log(JSON.stringify(payload, null, 2));
 
-      console.log(`📞 Initiating outbound call to ${e164Number}`);
-      console.log('🔗 Endpoint URL:', endpoint);
-      console.log('📦 Payload:', JSON.stringify(payload, null, 2));
+      const response = await fetch(
+        "https://api.elevenlabs.io/v1/conversational-calls/outbound",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "xi-api-key": process.env.ELEVENLABS_API_KEY
+          },
+          body: JSON.stringify(payload)
+        }
+      );
 
-      // Call ElevenLabs outbound call API
-      const response = await fetch(endpoint, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "xi-api-key": apiKey,
-        },
-        body: JSON.stringify(payload),
-      });
+      const data = await response.json();
 
-      const responseText = await response.text();
-      console.log('📡 Response Status:', response.status);
-      console.log('📡 Response Body:', responseText);
+      console.log("⬅ ELEVENLABS RESPONSE:", data);
 
       if (!response.ok) {
-        console.error(`❌ ElevenLabs API error: ${response.status} - ${responseText}`);
-        return res.status(500).json({ 
-          success: false, 
-          error: `ElevenLabs API error: ${responseText}` 
+        return res.status(500).json({
+          success: false,
+          error: data
         });
       }
 
-      const result = JSON.parse(responseText);
-      
-      if (!result.success) {
-        console.error('❌ ElevenLabs call initiation failed:', result.message);
-        return res.status(500).json({ 
-          success: false, 
-          error: result.message || "Call initiation failed" 
-        });
-      }
-
-      const conversationId = result.conversation_id;
-
-      if (!conversationId) {
-        console.error('❌ No conversation ID in response');
-        return res.status(500).json({ 
-          success: false, 
-          error: "No conversation ID received from ElevenLabs" 
-        });
-      }
-
-      console.log(`✅ Call initiated successfully. Conversation ID: ${conversationId}`);
-      console.log(`✅ Twilio Call SID: ${result.callSid || 'N/A'}`);
-
-      res.json({
+      return res.json({
         success: true,
-        conversationId,
-        initialStatus: "dialing"
+        conversationId: data.conversation_id
       });
 
     } catch (error: any) {
-      console.error('❌ Error initiating call:', error);
-      res.status(500).json({ 
-        success: false, 
-        error: error.message || "Failed to initiate call" 
+      console.error("❌ SERVER ERROR:", error);
+      return res.status(500).json({
+        success: false,
+        error: "Internal server error"
       });
     }
   });

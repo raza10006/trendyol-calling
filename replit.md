@@ -13,12 +13,13 @@ Preferred communication style: Simple, everyday language.
 ## Recent Changes
 
 **November 18, 2025** - Fixed ElevenLabs API Integration
-- Updated to use official ElevenLabs Twilio API endpoints
-- Fixed outbound call endpoint: POST /v1/convai/twilio/outbound-call
+- Updated to use official ElevenLabs conversational calls API
+- Fixed outbound call endpoint: POST /v1/conversational-calls/outbound
 - Fixed status endpoint: GET /v1/agents/conversations/{conversationId}
 - Fixed transcript endpoint: GET /v1/agents/conversations/{conversationId}/transcript
+- Removed phone_number_id requirement - only uses agent_id and phone_number
 - Added comprehensive debug logging for all API calls
-- Requires three environment variables: ELEVENLABS_API_KEY, ELEVENLABS_AGENT_ID, ELEVENLABS_PHONE_NUMBER_ID
+- Requires only ELEVENLABS_API_KEY and ELEVENLABS_AGENT_ID
 
 **November 18, 2025** - Major Simplification
 - Removed all Supabase, database, and authentication dependencies
@@ -45,11 +46,11 @@ Preferred communication style: Simple, everyday language.
 ### API Endpoints
 
 1. **POST /api/outbound-call**
-   - Initiates an outbound call via ElevenLabs Twilio integration
+   - Initiates an outbound call via ElevenLabs
    - Accepts: `{ countryCode, phoneNumber }`
-   - Uses: `POST https://api.elevenlabs.io/v1/convai/twilio/outbound-call`
-   - Payload: `{ agent_id, agent_phone_number_id, to_number }`
-   - Returns: `{ success, conversationId, initialStatus }`
+   - Uses: `POST https://api.elevenlabs.io/v1/conversational-calls/outbound`
+   - Payload: `{ agent_id, phone_number, metadata }`
+   - Returns: `{ success, conversationId }`
 
 2. **GET /api/call-status/:conversationId**
    - Polls current call status from ElevenLabs
@@ -99,12 +100,9 @@ client/
 Required secrets (stored in Replit Secrets):
 - `ELEVENLABS_API_KEY` - ElevenLabs API authentication key
 - `ELEVENLABS_AGENT_ID` - ElevenLabs conversational agent ID
-- `ELEVENLABS_PHONE_NUMBER_ID` - Twilio phone number ID (imported into ElevenLabs)
 
 Optional:
 - `PORT` - Server port (defaults to 5000)
-
-**Note**: The phone number must be a Twilio number that has been imported into your ElevenLabs account.
 
 ## User Flow
 
