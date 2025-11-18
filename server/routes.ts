@@ -61,11 +61,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       };
 
+      const endpoint = "https://api.elevenlabs.io/v1/conversational-calls/outbound";
+
       console.log(`📞 Initiating outbound call to ${e164Number}`);
-      console.log('Sending payload to ElevenLabs:', JSON.stringify(payload, null, 2));
+      console.log('🔗 Endpoint URL:', endpoint);
+      console.log('📦 Payload:', JSON.stringify(payload, null, 2));
 
       // Call ElevenLabs outbound call API
-      const response = await fetch("https://api.elevenlabs.io/v1/calls/outbound", {
+      const response = await fetch(endpoint, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -75,7 +78,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
 
       const responseText = await response.text();
-      console.log('ElevenLabs response:', responseText);
+      console.log('📡 Response Status:', response.status);
+      console.log('📡 Response Body:', responseText);
 
       if (!response.ok) {
         console.error(`❌ ElevenLabs API error: ${response.status} - ${responseText}`);
@@ -123,22 +127,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(500).json({ error: "ElevenLabs API key not configured" });
       }
 
+      const endpoint = `https://api.elevenlabs.io/v1/agents/conversations/${conversationId}`;
+      console.log('🔗 Status Endpoint:', endpoint);
+
       // Fetch call status from ElevenLabs
-      const response = await fetch(`https://api.elevenlabs.io/v1/calls/${conversationId}`, {
+      const response = await fetch(endpoint, {
         headers: {
           "xi-api-key": apiKey,
         },
       });
 
+      console.log('📡 Status Response Status:', response.status);
+      const responseText = await response.text();
+      console.log('📡 Status Response Body:', responseText);
+
       if (!response.ok) {
-        const errorText = await response.text();
-        console.error(`❌ Failed to fetch call status: ${response.status} - ${errorText}`);
+        console.error(`❌ Failed to fetch call status: ${response.status} - ${responseText}`);
         return res.status(response.status).json({ 
-          error: `Failed to fetch call status: ${errorText}` 
+          error: `Failed to fetch call status: ${responseText}` 
         });
       }
 
-      const data = await response.json();
+      const data = JSON.parse(responseText);
       
       // Map ElevenLabs status to friendly status
       let status = "idle";
@@ -195,22 +205,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(500).json({ error: "ElevenLabs API key not configured" });
       }
 
+      const endpoint = `https://api.elevenlabs.io/v1/agents/conversations/${conversationId}/transcript`;
+      console.log('🔗 Transcript Endpoint:', endpoint);
+
       // Fetch call transcript from ElevenLabs
-      const response = await fetch(`https://api.elevenlabs.io/v1/calls/${conversationId}/transcript`, {
+      const response = await fetch(endpoint, {
         headers: {
           "xi-api-key": apiKey,
         },
       });
 
+      console.log('📡 Transcript Response Status:', response.status);
+      const responseText = await response.text();
+      console.log('📡 Transcript Response Body:', responseText);
+
       if (!response.ok) {
-        const errorText = await response.text();
-        console.error(`❌ Failed to fetch transcription: ${response.status} - ${errorText}`);
+        console.error(`❌ Failed to fetch transcription: ${response.status} - ${responseText}`);
         return res.status(response.status).json({ 
-          error: `Failed to fetch transcription: ${errorText}` 
+          error: `Failed to fetch transcription: ${responseText}` 
         });
       }
 
-      const data = await response.json();
+      const data = JSON.parse(responseText);
       
       // Extract transcript messages
       const messages = [];
