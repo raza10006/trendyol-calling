@@ -1,69 +1,111 @@
-# VoiceFlow AI - AI Sales Calling Agent
+# Mashreq Dubai Outbound Caller
 
 ## Overview
 
-VoiceFlow AI is a production-ready SaaS platform that enables real estate and sales professionals to automate voice calling at scale. The platform integrates AI-powered voice agents with telephony services to conduct outbound sales calls, manage leads, and track campaign performance. Built as a subscription-based service ($100/month), it provides comprehensive lead management, campaign orchestration, and real-time analytics for sales teams.
+This is a simplified single-page demonstration portal for Mashreq Bank's AI outbound calling capability. The application allows users to enter a phone number and receive a call from an ElevenLabs AI agent representing Mashreq Dubai. After the call completes, users can view the full conversation transcript and summary directly in the interface.
+
+**Last Updated**: November 18, 2025
 
 ## User Preferences
 
 Preferred communication style: Simple, everyday language.
 
+## Recent Changes
+
+**November 18, 2025** - Major Simplification
+- Removed all Supabase, database, and authentication dependencies
+- Removed multi-user, campaign management, and lead tracking features
+- Simplified to single-page demo portal focused on outbound calling only
+- Created minimal backend API with three endpoints for call management
+- Implemented Mashreq-branded UI with bilingual support (English/Arabic)
+- Environment variables reduced to only ELEVENLABS_API_KEY and ELEVENLABS_AGENT_ID
+
 ## System Architecture
 
 ### Frontend Architecture
-- **Framework**: Next.js 14 with App Router for modern React development
-- **Styling**: Tailwind CSS with shadcn/ui component library for consistent design system
-- **State Management**: TanStack Query for server state management and caching
-- **Routing**: Wouter for lightweight client-side routing
-- **UI Components**: Radix UI primitives for accessible, headless components
+- **Framework**: React 18 with Vite for fast development
+- **Styling**: Tailwind CSS with shadcn/ui component library
+- **State Management**: React hooks (useState, useEffect) for local state
+- **Routing**: Single-page application (no routing needed)
+- **UI Components**: Radix UI primitives for accessible components
 
 ### Backend Architecture
 - **Runtime**: Node.js with Express.js server
-- **Database**: Supabase PostgreSQL with connection pooling
-- **ORM**: Drizzle ORM for type-safe database operations
-- **Authentication**: Clerk for user authentication and session management
-- **API Design**: RESTful endpoints with middleware for auth and subscription validation
+- **API Design**: Three minimal RESTful endpoints for call management
+- **No Database**: Stateless API calls directly to ElevenLabs
+- **No Authentication**: Public demo portal with no user accounts
 
-### Database Schema
-- **Users**: Stores user accounts with subscription status and telephony settings
-- **Leads**: Contact information with tagging and suppression list functionality
-- **Campaigns**: Campaign configurations with AI agent settings and calling windows
-- **Call Jobs**: Queue system for managing outbound calls with retry logic
-- **Calls**: Call history and outcomes tracking
-- **Suppression**: Do-not-call list management
+### API Endpoints
 
-### Authentication & Authorization
-- **Primary Auth**: Clerk integration for user authentication
-- **Session Management**: HTTP-only cookies with secure session handling
-- **Route Protection**: Middleware-based authentication checks on API routes
-- **Subscription Gating**: User subscription status validation for premium features
+1. **POST /api/outbound-call**
+   - Initiates an outbound call via ElevenLabs
+   - Accepts: `{ countryCode, phoneNumber }`
+   - Returns: `{ success, conversationId, initialStatus }`
 
-### Campaign Management System
-- **Job Queue**: Database-driven job processing with status tracking
-- **Concurrency Control**: Configurable concurrent call limits per campaign
-- **Scheduling**: Time window restrictions for respectful calling hours
-- **Retry Logic**: Automatic retry mechanisms for failed calls
+2. **GET /api/call-status/:conversationId**
+   - Polls current call status from ElevenLabs
+   - Returns: `{ status, rawStatus }`
+   - Status values: idle, dialing, ringing, in_progress, completed, no_answer, error
+
+3. **GET /api/transcription/:conversationId**
+   - Retrieves call transcript and summary after completion
+   - Returns: `{ summary, messages[], durationSeconds, startedAt, endedAt }`
 
 ## External Dependencies
 
-### Payment Processing
-- **Payoneer Checkout**: Hosted payment pages for subscription management
-- **Webhook Integration**: Real-time subscription status updates via webhooks
-
-### Telephony Services
-- **Twilio**: Outbound calling, SMS messaging, and phone number provisioning
-- **Number Management**: Dedicated phone numbers for each user account
-
 ### AI Voice Technology
-- **ElevenLabs**: Real-time AI voice agents for conducting sales conversations
-- **Agent Presets**: Pre-configured AI personalities and conversation flows
+- **ElevenLabs**: Conversational AI agent for conducting calls
+- **API Integration**: Direct API calls for outbound calling, status polling, and transcript retrieval
+- **Agent Configuration**: Hard-coded agent ID from environment variable
 
 ### Infrastructure Services
-- **Supabase**: Managed PostgreSQL database with real-time capabilities
-- **Database Connection**: Connection pooling for optimal performance
-- **Environment Management**: Replit Secrets for secure configuration management
+- **Replit Secrets**: Secure storage for ELEVENLABS_API_KEY and ELEVENLABS_AGENT_ID
 
 ### Development Tools
 - **Vite**: Fast development server and build tooling
-- **TypeScript**: Type safety across frontend, backend, and shared code
-- **Drizzle Kit**: Database migrations and schema management
+- **TypeScript**: Type safety across frontend and backend
+- **Express**: Minimal web server for API endpoints
+
+## Project Structure
+
+```
+server/
+  index.ts          - Express server setup and startup
+  routes.ts         - API endpoints for outbound calling
+  vite.ts           - Vite development server integration
+
+client/
+  src/
+    pages/
+      MashreqOutboundPage.tsx  - Main single-page UI
+    components/ui/             - shadcn/ui components
+    App.tsx                    - Root application component
+    index.css                  - Global styles
+```
+
+## Environment Variables
+
+Required secrets (stored in Replit Secrets):
+- `ELEVENLABS_API_KEY` - ElevenLabs API authentication key
+- `ELEVENLABS_AGENT_ID` - ElevenLabs conversational agent ID
+
+Optional:
+- `PORT` - Server port (defaults to 5000)
+
+## User Flow
+
+1. User lands on the Mashreq-branded page
+2. User selects country code and enters phone number
+3. User clicks "Receive Call" button
+4. Backend initiates call via ElevenLabs API
+5. Frontend polls call status every 2 seconds
+6. Status badge updates: Dialing → Ringing → In Progress → Completed
+7. When completed, transcript and summary automatically appear
+8. User can initiate another call (previous transcript clears)
+
+## Branding
+
+- **Primary Color**: Mashreq Orange (#FF6B35)
+- **Background**: Soft peach gradient (#FFF8F0 to #FFE8D6)
+- **Logo**: Mashreq NEO logo displayed in header
+- **Language**: Bilingual interface (English primary, Arabic subtitle)
