@@ -89,7 +89,7 @@ export default function LeadsPage() {
       <header className="border-b border-gray-200">
         <div className="px-8 py-4 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <img src={mashreqLogo} alt="Mashreq Bank" className="h-12" />
+            <img src={mashreqLogo} alt="Mashreq Bank" className="h-20" />
             <div className="border-l border-gray-300 pl-3">
               <h1 className="text-sm font-semibold text-gray-900">Outbound Calling</h1>
               <p className="text-xs text-gray-500">AI-POWERED SUPPORT</p>
