@@ -63,12 +63,26 @@ async function ensureUserRecord(userId: string, email: string) {
   try {
     const { storage } = await import('./storage');
     
-    // Check if user exists by ID
+    // First check if user exists by ID
     let user = await storage.getUser(userId);
     
     if (!user) {
-      // Try to create new user
-      try {
+      // Check if user exists by email (in case someone created it with different ID)
+      user = await storage.getUserByEmail(email);
+      
+      if (user) {
+        // User exists with this email but different ID, just use it
+        console.log('✅ Found existing user by email:', email);
+        
+        // Update phone number if needed
+        if (user.twilioPhone !== '+19789499707') {
+          user = await storage.updateUser(user.id, {
+            twilioPhone: '+19789499707'
+          });
+          console.log('✅ Updated user phone number:', user.id);
+        }
+      } else {
+        // Create new user
         user = await storage.createUser({
           id: userId,
           email: email,
@@ -77,19 +91,6 @@ async function ensureUserRecord(userId: string, email: string) {
           plan: 'pro',
         });
         console.log('✅ Created user record:', userId);
-      } catch (createError: any) {
-        // If user creation fails due to duplicate email, try to fetch by ID again
-        // (another process might have created it)
-        if (createError.code === '23505') {
-          user = await storage.getUser(userId);
-          if (!user) {
-            // User still doesn't exist, re-throw the error
-            throw createError;
-          }
-          console.log('✅ User record already exists:', userId);
-        } else {
-          throw createError;
-        }
       }
     } else if (user.twilioPhone !== '+19789499707') {
       // Update existing user with correct phone number
