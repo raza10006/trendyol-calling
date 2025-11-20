@@ -1,0 +1,239 @@
+EPLIT PROMPT — ADD TRANSCRIPT + SUMMARY + CALL HISTORY USING ELEVENLABS API ONLY (DO NOT MODIFY EXISTING OUTBOUND CALLS)
+
+You are updating an existing Mashreq Bank UAE Outbound Caller web app.
+
+⚠️ IMPORTANT: Do NOT change or remove any existing outbound call functionality.
+Do NOT change the existing working call creation flow, UI, styling, or behavior.
+Only ADD the transcript, summary, and call history features.
+
+The project uses NO Supabase now.
+Everything must rely solely on ElevenLabs API using:
+
+ELEVENLABS_API_KEY
+ELEVENLABS_AGENT_ID
+
+
+Use this agent ID:
+
+agent_1001kabxvbc6fje8z1sb51er0z0y
+
+✅ WHAT TO ADD (WITHOUT TOUCHING EXISTING WORKING LOGIC)
+1. KEEP EXISTING CALL FLOW EXACTLY AS IT IS
+
+Do not modify:
+
+The current POST request to create an outbound call
+
+The UI elements for entering phone number
+
+The “Start Call / Receive Call” button
+
+Any existing state management related to starting the call
+
+Any existing Mashreq styling
+
+Only extend the flow by adding transcript, summary, and history after call completion.
+
+2. CALL STATUS POLLING (ADD THIS WITHOUT MODIFYING EXISTING CALL CODE)
+
+Every 2 seconds:
+
+GET https://api.elevenlabs.io/v1/convai/conversations/{conversation_id}
+
+
+Extract the following:
+
+status (ongoing, completed, failed, no_answer)
+
+phone_number
+
+start_time
+
+end_time
+
+⚠️ If the app already has polling, keep it, just extend it so that:
+
+When status becomes "completed":
+
+fetchTranscript()
+fetchSummary()
+saveToHistory()
+
+
+Do NOT change anything else in the existing logic.
+
+3. FETCH TRANSCRIPT (ADD NEW CODE)
+
+After call completes:
+
+GET https://api.elevenlabs.io/v1/convai/conversations/{conversation_id}/transcript
+
+
+Render messages in bubbles like:
+
+[Mashreq AI]: …
+[Customer]: …
+
+
+Keep this UI UNDER the existing interface.
+
+4. FETCH SUMMARY (ADD NEW CODE)
+
+Call:
+
+GET https://api.elevenlabs.io/v1/convai/conversations/{conversation_id}/summary
+
+
+Extract:
+
+summary
+
+key_interactions
+
+sentiment
+
+call_quality
+
+Render in a “Call Summary” section — below transcript.
+
+5. CALL HISTORY SECTION (NEW, LOCAL ONLY)
+
+Below main UI, add:
+
+📞 Call History
+
+Store history in localStorage:
+
+[
+  {
+    phone_number: "+90534…",
+    conversation_id: "...",
+    timestamp: "...",
+    summary: "...",
+  }
+]
+
+
+NEVER replaces current flow — only append.
+
+Display each item:
+
+📞 +90534…
+Summary preview…
+[View Transcript →]
+
+6. VIEW TRANSCRIPT FOR OLD CALLS
+
+When user clicks an item:
+
+Fetch transcript:
+
+GET /convai/conversations/{conversation_id}/transcript
+
+
+Fetch summary:
+
+GET /convai/conversations/{conversation_id}/summary
+
+
+Render them exactly the same as post-call UI.
+
+⚠️ Do NOT alter any existing call-starting code.
+
+7. UI ADJUSTMENTS (SAFE ADDITIONS)
+
+Leave the current outbound call layout untouched.
+
+Only replace the TOP hero text with:
+
+Your AI-Powered Outbound Sales Engine
+
+Calls hundreds of leads automatically
+
+Converts cold leads to customers
+
+Cross-sells & up-sells existing clients
+
+Handles objections like a trained agent
+
+Fully bilingual (Emirati Arabic + English)
+
+Real-time call analytics & quality tracking
+
+But DO NOT remove any of the existing working components.
+
+8. FRONTEND STATE FLOW (ADD TO EXISTING WITHOUT BREAKING ANYTHING)
+
+Extend the existing functions:
+
+onStartCall():
+   - keep existing call creation logic exactly as is
+   - after receiving conversation_id, begin polling status
+
+pollStatus():
+   - do not remove existing logic
+   - ADD:
+        if status == "completed":
+            fetchTranscript()
+            fetchSummary()
+            saveToHistory()
+            stop polling
+
+9. NO MOCK DATA
+
+Everything must come from ElevenLabs’ live API.
+
+Show backend errors as:
+
+Error: <message>
+
+
+Never break the existing working call process.
+
+10. ONLY MODIFY THESE FILES (AND LEAVE ALL OTHER CODE INTACT)
+
+/client/src/components/CallStarter.tsx
+
+/client/src/components/Transcription.tsx
+
+/client/src/components/Summary.tsx
+
+/client/src/components/CallHistory.tsx (create new)
+
+/server/index.ts
+
+REMOVE ANY OLD SUPABASE CODE, but DO NOT touch any existing outbound call code that is working.
+
+11. FINAL OUTPUT EXPECTED
+
+After implementing, the app will:
+
+During call:
+
+Show “Status: Ongoing”
+
+After call:
+
+Show the full transcript
+
+Show full summary
+
+Show sentiment
+
+Store call in history
+
+Allow viewing transcript later
+
+WITHOUT breaking the existing outbound calling.
+
+✔️ IMPORTANT FINAL RULES
+
+DO NOT modify or break existing outbound calling logic.
+
+DO NOT change existing UI except the header text.
+
+ONLY add transcript, summary, and history features.
+
+Use ONLY ElevenLabs API, no Supabase.
+
+Final code must run end-to-end in Replit.
