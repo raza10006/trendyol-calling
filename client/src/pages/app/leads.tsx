@@ -8,7 +8,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import { api } from '@/lib/api';
-import { Phone, MessageSquare, FileText, Clock, DollarSign, CheckCircle2, XCircle, TrendingUp, Users } from 'lucide-react';
+import { Phone, MessageSquare, FileText, Clock, DollarSign, CheckCircle2, XCircle, TrendingUp, Users, Shield, Zap, CircleDot } from 'lucide-react';
 import mashreqLogo from '@assets/image_1763679997712.png';
 
 export default function LeadsPage() {
@@ -84,38 +84,101 @@ export default function LeadsPage() {
 
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-orange-50 via-white to-orange-50/30">
-      {/* Header with Logo */}
-      <div className="bg-white border-b border-orange-100 shadow-sm">
-        <div className="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
-          <img src={mashreqLogo} alt="Mashreq Bank" className="h-10" />
+    <div className="min-h-screen bg-white">
+      {/* Header */}
+      <header className="border-b border-gray-200">
+        <div className="px-8 py-4 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <TrendingUp className="h-5 w-5 text-orange-500" />
-            <span className="text-sm font-semibold text-gray-700">Customer Outreach Platform</span>
-          </div>
-        </div>
-      </div>
-
-      {/* Main Content */}
-      <div className="max-w-4xl mx-auto px-6 py-8 space-y-6">
-        {/* Hero Section */}
-        <div className="bg-gradient-to-r from-orange-500 to-orange-600 rounded-2xl p-8 text-white shadow-lg">
-          <div className="flex items-center gap-4 mb-4">
-            <div className="bg-white/20 backdrop-blur-sm rounded-full p-3">
-              <Users className="h-8 w-8" />
-            </div>
-            <div>
-              <h1 className="text-3xl font-bold">Mashreq Customer Outreach</h1>
-              <p className="text-orange-100 text-lg">AI-Powered Upselling & Cross-Selling Platform</p>
+            <img src={mashreqLogo} alt="Mashreq Bank" className="h-9" />
+            <div className="border-l border-gray-300 pl-3">
+              <h1 className="text-sm font-semibold text-gray-900">Customer Support</h1>
+              <p className="text-xs text-gray-500">AI-POWERED SUPPORT</p>
             </div>
           </div>
-          <p className="text-white/90">
-            Connect with your customers instantly using advanced AI voice technology. Drive engagement, boost conversions, and deliver personalized banking solutions.
-          </p>
+          <div className="flex items-center gap-2">
+            <CircleDot className="h-3 w-3 text-green-500" />
+            <span className="text-sm text-gray-600">Ready</span>
+          </div>
+        </div>
+      </header>
+
+      {/* Two Column Layout */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 min-h-[calc(100vh-73px)]">
+        {/* Left Panel - Branding & Features */}
+        <div className="p-8 lg:p-12 bg-gradient-to-br from-gray-50 to-white border-r border-gray-200">
+          <div className="max-w-xl">
+            {/* AI Call Center Badge */}
+            <div className="inline-flex items-center gap-2 bg-orange-50 border border-orange-200 rounded-full px-4 py-2 mb-8">
+              <Phone className="h-4 w-4 text-orange-600" />
+              <span className="text-sm font-semibold text-orange-900">AI Call Center</span>
+            </div>
+
+            {/* Main Heading */}
+            <h1 className="text-4xl lg:text-5xl font-bold text-gray-900 mb-6 leading-tight">
+              Your <span className="text-orange-600">AI-Powered</span><br />Customer Support
+            </h1>
+
+            <p className="text-lg text-gray-600 mb-10">
+              Our AI understands and assists you instantly with all your banking needs.
+            </p>
+
+            {/* Feature Cards */}
+            <div className="grid grid-cols-3 gap-4 mb-12">
+              <div className="bg-white border border-gray-200 rounded-xl p-4">
+                <div className="bg-orange-50 rounded-lg w-10 h-10 flex items-center justify-center mb-3">
+                  <Shield className="h-5 w-5 text-orange-600" />
+                </div>
+                <h3 className="text-sm font-semibold text-gray-900 mb-1">Secure</h3>
+                <p className="text-xs text-gray-500">Bank-grade encryption</p>
+              </div>
+              
+              <div className="bg-white border border-gray-200 rounded-xl p-4">
+                <div className="bg-orange-50 rounded-lg w-10 h-10 flex items-center justify-center mb-3">
+                  <Zap className="h-5 w-5 text-orange-600" />
+                </div>
+                <h3 className="text-sm font-semibold text-gray-900 mb-1">Instant</h3>
+                <p className="text-xs text-gray-500">Real-time responses</p>
+              </div>
+              
+              <div className="bg-white border border-gray-200 rounded-xl p-4">
+                <div className="bg-orange-50 rounded-lg w-10 h-10 flex items-center justify-center mb-3">
+                  <Clock className="h-5 w-5 text-orange-600" />
+                </div>
+                <h3 className="text-sm font-semibold text-gray-900 mb-1">24/7</h3>
+                <p className="text-xs text-gray-500">Always available</p>
+              </div>
+            </div>
+
+            {/* Navigation Tabs */}
+            <div className="flex flex-wrap gap-2 mb-6">
+              <button className="px-4 py-2 text-sm font-medium text-gray-700 hover:text-gray-900 hover:bg-gray-100 rounded-lg transition-colors" data-testid="nav-account">
+                Account
+              </button>
+              <button className="px-4 py-2 text-sm font-medium text-gray-700 hover:text-gray-900 hover:bg-gray-100 rounded-lg transition-colors" data-testid="nav-transfers">
+                Transfers
+              </button>
+              <button className="px-4 py-2 text-sm font-medium text-gray-700 hover:text-gray-900 hover:bg-gray-100 rounded-lg transition-colors" data-testid="nav-cards">
+                Card Services
+              </button>
+              <button className="px-4 py-2 text-sm font-medium text-gray-700 hover:text-gray-900 hover:bg-gray-100 rounded-lg transition-colors" data-testid="nav-debit-credit">
+                Debit/Credit Card
+              </button>
+              <button className="px-4 py-2 text-sm font-medium text-gray-700 hover:text-gray-900 hover:bg-gray-100 rounded-lg transition-colors" data-testid="nav-loans">
+                Loans
+              </button>
+            </div>
+
+            <button className="text-sm font-medium text-orange-600 hover:text-orange-700 transition-colors" data-testid="nav-inquiries">
+              Inquiries
+            </button>
+          </div>
         </div>
 
-        {/* Calling Card */}
-        <Card className="border-2 border-orange-100 shadow-xl">
+        {/* Right Panel - Call Interface */}
+        <div className="p-8 lg:p-12 bg-white overflow-y-auto">
+          <div className="max-w-xl mx-auto space-y-6">
+            {/* Calling Card */}
+            <Card className="border-2 border-gray-200 shadow-sm">
           <CardContent className="p-8">
             <form onSubmit={handleInstantCall} className="space-y-6">
               <div className="text-center mb-6">
@@ -377,6 +440,8 @@ export default function LeadsPage() {
             </CardContent>
           </Card>
         )}
+          </div>
+        </div>
       </div>
     </div>
   );
