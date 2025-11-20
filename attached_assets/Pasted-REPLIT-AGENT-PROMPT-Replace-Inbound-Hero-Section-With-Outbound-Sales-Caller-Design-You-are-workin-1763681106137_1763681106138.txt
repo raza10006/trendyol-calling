@@ -1,0 +1,106 @@
+REPLIT AGENT PROMPT — Replace Inbound Hero Section With Outbound Sales Caller Design
+
+You are working inside my project Mashreq-UAE-Outbound-Portal.
+I want you to update the UI so it no longer shows the inbound customer support design at the top of the page.
+
+🎯 Goal
+
+Transform the hero section and feature cards into a Mashreq-branded Outbound AI Sales Caller layout.
+The outbound caller:
+
+Calls hundreds of customers/leads at once
+
+Performs upselling and cross-selling
+
+Uses Emirati Arabic & English
+
+Provides instant call summaries & transcripts
+
+Keep the two-column design, colors, spacing, fonts and branding exactly as they currently are — only replace the text content, headings, labels, and feature descriptions.
+
+✅ Replace the existing inbound hero text with this exactly:
+Main Headline (large, bold):
+
+Your AI Sales Caller for Upselling & Cross-Selling
+
+Subheadline (smaller paragraph):
+
+Reach hundreds of Mashreq customers instantly with AI-powered outbound calls that deliver personalized product offers, upgrades, and follow-ups — fully automated and available 24/7.
+
+Arabic line below the subheadline:
+
+يقوم نظام الذكاء الاصطناعي بالاتصال بعملائك مباشرة لتقديم عروض وترقيات وخدمات جديدة بكل سهولة وسرعة.
+
+(Use right-aligned Arabic text as before.)
+
+✅ Replace the three feature cards with these exact items:
+Feature Card 1
+
+High-Volume Calling
+Reach hundreds of customers simultaneously with automated AI dialing.
+
+Feature Card 2
+
+Personalized Offers
+The AI tailors upselling & cross-selling recommendations for every customer.
+
+Feature Card 3
+
+Instant Insights
+Get real-time transcripts, summaries, and conversion indicators.
+
+🚀 Navigation Row Replacement (if applicable)
+
+If the landing section contains navigation text like “Account / Transfers / Cards…”, replace it with:
+
+Outbound Calls | Sales Offers | Transcripts | Campaign Analytics
+
+(Use the same style already used for the inbound navigation row.)
+
+🧩 Code instructions
+
+Locate the component that renders the hero section (usually under client/src/pages/... or client/src/components/...).
+
+Replace ONLY the text labels, titles, subtitles, Arabic line, and feature card texts.
+
+Keep:
+
+Layout structure
+
+Icons
+
+Spacing
+
+Tailwind classes
+
+Colors
+
+Two-column layout
+
+Ensure no inbound-caller phrases remain (remove “Our AI understands and assists instantly” etc).
+
+Do NOT modify the outbound call form logic or backend — only the design texts at the top of the page.
+
+🎨 Final Layout Should Look Like:
+
+Left Column:
+Mashreq logo → “AI Call Center” button → OUTBOUND SALES CALLER hero section:
+
+Headline: Your AI Sales Caller for Upselling & Cross-Selling
+
+Subheadline
+
+Arabic line
+
+Three feature cards updated
+
+Navigation row updated
+
+Right Column:
+Outbound call interface (unchanged).
+
+✔ After updating, show me a screenshot of the updated hero section.
+
+Do not alter functionality — this task is UI content replacement only.
+
+End of Replit prompt.

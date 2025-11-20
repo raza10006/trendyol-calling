@@ -115,62 +115,59 @@ export default function LeadsPage() {
 
             {/* Main Heading */}
             <h1 className="text-4xl lg:text-5xl font-bold text-gray-900 mb-6 leading-tight">
-              Your <span className="text-orange-600">AI-Powered</span><br />Customer Support
+              Your <span className="text-orange-600">AI Sales Caller</span> for<br />Upselling & Cross-Selling
             </h1>
 
-            <p className="text-lg text-gray-600 mb-10">
-              Our AI understands and assists you instantly with all your banking needs.
+            <p className="text-lg text-gray-600 mb-4">
+              Reach hundreds of Mashreq customers instantly with AI-powered outbound calls that deliver personalized product offers, upgrades, and follow-ups — fully automated and available 24/7.
+            </p>
+
+            <p className="text-md text-gray-500 mb-10" dir="rtl">
+              يقوم نظام الذكاء الاصطناعي بالاتصال بعملائك مباشرة لتقديم عروض وترقيات وخدمات جديدة بكل سهولة وسرعة.
             </p>
 
             {/* Feature Cards */}
             <div className="grid grid-cols-3 gap-4 mb-12">
               <div className="bg-white border border-gray-200 rounded-xl p-4">
                 <div className="bg-orange-50 rounded-lg w-10 h-10 flex items-center justify-center mb-3">
-                  <Shield className="h-5 w-5 text-orange-600" />
+                  <Phone className="h-5 w-5 text-orange-600" />
                 </div>
-                <h3 className="text-sm font-semibold text-gray-900 mb-1">Secure</h3>
-                <p className="text-xs text-gray-500">Bank-grade encryption</p>
+                <h3 className="text-sm font-semibold text-gray-900 mb-1">High-Volume Calling</h3>
+                <p className="text-xs text-gray-500">Reach hundreds of customers simultaneously with automated AI dialing.</p>
               </div>
               
               <div className="bg-white border border-gray-200 rounded-xl p-4">
                 <div className="bg-orange-50 rounded-lg w-10 h-10 flex items-center justify-center mb-3">
-                  <Zap className="h-5 w-5 text-orange-600" />
+                  <TrendingUp className="h-5 w-5 text-orange-600" />
                 </div>
-                <h3 className="text-sm font-semibold text-gray-900 mb-1">Instant</h3>
-                <p className="text-xs text-gray-500">Real-time responses</p>
+                <h3 className="text-sm font-semibold text-gray-900 mb-1">Personalized Offers</h3>
+                <p className="text-xs text-gray-500">The AI tailors upselling & cross-selling recommendations for every customer.</p>
               </div>
               
               <div className="bg-white border border-gray-200 rounded-xl p-4">
                 <div className="bg-orange-50 rounded-lg w-10 h-10 flex items-center justify-center mb-3">
-                  <Clock className="h-5 w-5 text-orange-600" />
+                  <FileText className="h-5 w-5 text-orange-600" />
                 </div>
-                <h3 className="text-sm font-semibold text-gray-900 mb-1">24/7</h3>
-                <p className="text-xs text-gray-500">Always available</p>
+                <h3 className="text-sm font-semibold text-gray-900 mb-1">Instant Insights</h3>
+                <p className="text-xs text-gray-500">Get real-time transcripts, summaries, and conversion indicators.</p>
               </div>
             </div>
 
             {/* Navigation Tabs */}
-            <div className="flex flex-wrap gap-2 mb-6">
-              <button className="px-4 py-2 text-sm font-medium text-gray-700 hover:text-gray-900 hover:bg-gray-100 rounded-lg transition-colors" data-testid="nav-account">
-                Account
+            <div className="flex flex-wrap gap-2">
+              <button className="px-4 py-2 text-sm font-medium text-gray-700 hover:text-gray-900 hover:bg-gray-100 rounded-lg transition-colors" data-testid="nav-outbound-calls">
+                Outbound Calls
               </button>
-              <button className="px-4 py-2 text-sm font-medium text-gray-700 hover:text-gray-900 hover:bg-gray-100 rounded-lg transition-colors" data-testid="nav-transfers">
-                Transfers
+              <button className="px-4 py-2 text-sm font-medium text-gray-700 hover:text-gray-900 hover:bg-gray-100 rounded-lg transition-colors" data-testid="nav-sales-offers">
+                Sales Offers
               </button>
-              <button className="px-4 py-2 text-sm font-medium text-gray-700 hover:text-gray-900 hover:bg-gray-100 rounded-lg transition-colors" data-testid="nav-cards">
-                Card Services
+              <button className="px-4 py-2 text-sm font-medium text-gray-700 hover:text-gray-900 hover:bg-gray-100 rounded-lg transition-colors" data-testid="nav-transcripts">
+                Transcripts
               </button>
-              <button className="px-4 py-2 text-sm font-medium text-gray-700 hover:text-gray-900 hover:bg-gray-100 rounded-lg transition-colors" data-testid="nav-debit-credit">
-                Debit/Credit Card
-              </button>
-              <button className="px-4 py-2 text-sm font-medium text-gray-700 hover:text-gray-900 hover:bg-gray-100 rounded-lg transition-colors" data-testid="nav-loans">
-                Loans
+              <button className="px-4 py-2 text-sm font-medium text-gray-700 hover:text-gray-900 hover:bg-gray-100 rounded-lg transition-colors" data-testid="nav-campaign-analytics">
+                Campaign Analytics
               </button>
             </div>
-
-            <button className="text-sm font-medium text-orange-600 hover:text-orange-700 transition-colors" data-testid="nav-inquiries">
-              Inquiries
-            </button>
           </div>
         </div>
 
