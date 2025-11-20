@@ -344,14 +344,14 @@ export default function LeadsPage() {
         </Card>
 
         {/* Conversation Details Section */}
-        {conversationId && conversationData && (
+        {conversationId && (
           <Card className="border-2 border-orange-100 shadow-lg">
             <CardHeader className="border-b border-orange-100 bg-gradient-to-r from-orange-50 to-white">
               <div className="flex items-center justify-between">
                 <CardTitle className="text-xl font-bold text-gray-900">
                   Call Analytics & Insights
                 </CardTitle>
-                {conversationData.analysis?.call_successful !== undefined && (
+                {conversationData?.analysis?.call_successful !== undefined && (
                   <Badge variant={conversationData.analysis.call_successful === 'success' ? 'default' : 'destructive'} className={`text-sm ${conversationData.analysis.call_successful === 'success' ? 'bg-green-100 text-green-800 hover:bg-green-100' : ''}`}>
                     {conversationData.analysis.call_successful === 'success' ? (
                       <><CheckCircle2 className="h-4 w-4 mr-1" /> Successful</>
@@ -430,7 +430,7 @@ export default function LeadsPage() {
                         <div>
                           <p className="text-xs text-gray-500 mb-1">Date</p>
                           <p className="text-sm font-medium text-gray-900">
-                            {conversationData.metadata?.start_time_unix_secs 
+                            {conversationData?.metadata?.start_time_unix_secs 
                               ? new Date(conversationData.metadata.start_time_unix_secs * 1000).toLocaleString()
                               : 'N/A'}
                           </p>
@@ -442,7 +442,7 @@ export default function LeadsPage() {
                           <div className="flex items-center gap-1">
                             <Clock className="h-4 w-4 text-gray-400" />
                             <p className="text-sm font-medium text-gray-900">
-                              {conversationData.metadata?.duration_secs 
+                              {conversationData?.metadata?.duration_secs 
                                 ? `${Math.floor(conversationData.metadata.duration_secs / 60)}:${String(conversationData.metadata.duration_secs % 60).padStart(2, '0')}`
                                 : 'N/A'}
                             </p>
@@ -450,7 +450,7 @@ export default function LeadsPage() {
                         </div>
 
                         {/* Credits */}
-                        {conversationData.cost !== undefined && (
+                        {conversationData?.cost !== undefined && (
                           <div>
                             <p className="text-xs text-gray-500 mb-1">Credits (call)</p>
                             <div className="flex items-center gap-1">
@@ -468,7 +468,7 @@ export default function LeadsPage() {
 
                 {/* Transcription Tab */}
                 <TabsContent value="transcription" className="p-6">
-                  {conversationData.transcript && Array.isArray(conversationData.transcript) && conversationData.transcript.length > 0 ? (
+                  {conversationData?.transcript && Array.isArray(conversationData.transcript) && conversationData.transcript.length > 0 ? (
                     <div className="space-y-4 max-h-[600px] overflow-y-auto">
                       {conversationData.transcript.map((message: any, index: number) => (
                         <div key={index} className={`flex ${message.role === 'agent' ? 'justify-start' : 'justify-end'}`}>
@@ -496,7 +496,7 @@ export default function LeadsPage() {
                       <div className="animate-pulse">
                         <MessageSquare className="h-12 w-12 text-gray-300 mx-auto mb-3" />
                         <p className="text-sm text-gray-500">
-                          {conversationData.status === 'ongoing' || conversationData.status === 'in_progress'
+                          {conversationData?.status === 'ongoing' || conversationData?.status === 'in_progress'
                             ? 'Call in progress...'
                             : 'Loading transcription...'}
                         </p>
