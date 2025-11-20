@@ -48,11 +48,18 @@ export default function LeadsPage() {
   // Fetch conversation details
   const { data: conversationData, refetch: refetchConversation } = useQuery({
     queryKey: ['/api/calls/conversation', conversationId],
+    queryFn: async () => {
+      const response = await fetch(`/api/calls/conversation/${conversationId}`);
+      if (!response.ok) {
+        throw new Error('Failed to fetch conversation');
+      }
+      return response.json();
+    },
     enabled: !!conversationId,
     refetchInterval: (query) => {
-      // Keep polling every 5 seconds if conversation is still ongoing
+      // Keep polling every 5 seconds until we have the transcript summary
       const data = query.state.data as any;
-      if (data && (data.status === 'ongoing' || data.status === 'in_progress')) {
+      if (!data?.analysis?.transcript_summary) {
         return 5000;
       }
       return false;
@@ -161,8 +168,8 @@ export default function LeadsPage() {
                 <div className="text-sm text-blue-800 space-y-1">
                   <p className="font-medium">ℹ️ How it works:</p>
                   <p>• AI agent calls the number immediately</p>
-                  <p>• Powered by ElevenLabs voice technology</p>
-                  <p>• Real-time conversational AI</p>
+                  <p>• Advanced voice AI technology</p>
+                  <p>• Real-time conversational intelligence</p>
                 </div>
               </div>
             </form>
