@@ -234,10 +234,10 @@ export default function LeadsPage() {
             <CardContent className="p-0">
               <Tabs defaultValue="overview" className="w-full">
                 <TabsList className="w-full justify-start border-b rounded-none bg-orange-50/50 p-0">
-                  <TabsTrigger value="overview" className="rounded-none border-b-2 border-transparent data-[state=active]:border-orange-500 data-[state=active]:bg-transparent data-[state=active]:text-orange-600 font-semibold">
+                  <TabsTrigger value="overview" className="rounded-none border-b-2 border-transparent data-[state=active]:border-orange-500 data-[state=active]:bg-transparent data-[state=active]:text-orange-600 font-semibold" data-testid="tab-overview">
                     Overview
                   </TabsTrigger>
-                  <TabsTrigger value="transcription" className="rounded-none border-b-2 border-transparent data-[state=active]:border-orange-500 data-[state=active]:bg-transparent data-[state=active]:text-orange-600 font-semibold">
+                  <TabsTrigger value="transcription" className="rounded-none border-b-2 border-transparent data-[state=active]:border-orange-500 data-[state=active]:bg-transparent data-[state=active]:text-orange-600 font-semibold" data-testid="tab-transcription">
                     Transcription
                   </TabsTrigger>
                 </TabsList>
