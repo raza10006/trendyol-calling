@@ -918,7 +918,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Instant call endpoint - call a single phone number immediately
-  app.post("/api/calls/instant", requireAuth, requireActiveSubscription, async (req, res) => {
+  app.post("/api/calls/instant", async (req, res) => {
     try {
       const { phone, name, systemPrompt } = req.body;
 
@@ -935,65 +935,70 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "Invalid phone number format" });
       }
 
-      // Check if phone is suppressed
-      const isSuppressed = await storage.isPhoneSuppressed(req.userId, normalizedPhone);
-      if (isSuppressed) {
-        return res.status(400).json({ message: "This phone number is on your suppression list" });
+      // Get ElevenLabs credentials
+      const elevenLabsApiKey = process.env.ELEVENLABS_API_KEY;
+      const agentId = process.env.ELEVENLABS_AGENT_ID;
+      const phoneNumberId = process.env.ELEVENLABS_PHONE_NUMBER_ID;
+
+      if (!elevenLabsApiKey || !agentId || !phoneNumberId) {
+        console.error('Missing ElevenLabs credentials:', {
+          hasApiKey: !!elevenLabsApiKey,
+          hasAgentId: !!agentId,
+          hasPhoneNumberId: !!phoneNumberId
+        });
+        return res.status(500).json({ message: "ElevenLabs not configured" });
       }
 
-      // Create or find lead
-      const leadData = {
-        userId: req.userId,
-        name: name?.trim() || 'Instant Call Lead',
-        phone: normalizedPhone,
-        notes: 'Created via instant call',
-        tags: ['instant-call'],
-        suppressed: false
-      };
+      console.log(`📞 Making direct ElevenLabs call to ${normalizedPhone}`);
+      console.log('Using agent:', agentId);
+      console.log('Using phone number ID:', phoneNumberId);
 
-      const lead = await storage.createLead(leadData);
+      // Make direct ElevenLabs API call
+      const response = await fetch('https://api.elevenlabs.io/v1/convai/twilio/outbound-call', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'xi-api-key': elevenLabsApiKey,
+        },
+        body: JSON.stringify({
+          agent_id: agentId,
+          agent_phone_number_id: phoneNumberId,
+          to_number: normalizedPhone,
+          conversation_initiation_client_data: {
+            systemPrompt: systemPrompt || "You are a helpful AI assistant making an outbound call.",
+            metadata: {
+              contactName: name || 'Unknown',
+              callType: 'instant'
+            }
+          }
+        })
+      });
 
-      // Create a temporary campaign for this instant call
-      const campaignData = {
-        id: crypto.randomUUID(),
-        user_id: req.userId,
-        name: `Instant Call - ${normalizedPhone}`,
-        agent_preset_id: null,
-        system_prompt: systemPrompt || null,
-        max_concurrency: 1,
-        window_start: '00:00',
-        window_end: '23:59',
-        status: 'running' as const,
-        created_at: new Date(),
-        updated_at: new Date()
-      };
+      const responseText = await response.text();
+      
+      console.log('ElevenLabs API response:', {
+        status: response.status,
+        ok: response.ok,
+        body: responseText.substring(0, 500)
+      });
 
-      const campaign = await storage.createCampaign(campaignData);
+      if (!response.ok) {
+        console.error('❌ ElevenLabs call failed:', responseText);
+        return res.status(500).json({ 
+          message: "Failed to initiate call",
+          error: responseText 
+        });
+      }
 
-      // Create call job for this lead
-      const jobData = {
-        id: crypto.randomUUID(),
-        campaign_id: campaign.id,
-        lead_id: lead.id,
-        status: 'pending',
-        attempts: 0,
-        last_error: null,
-        scheduled_at: null,
-        created_at: new Date(),
-        updated_at: new Date()
-      };
+      const result = JSON.parse(responseText);
+      const conversationId = result.conversation_id || result.conversationId || result.id;
 
-      const callJob = await storage.createCallJob(jobData);
-
-      // Trigger dispatcher to start the call immediately
-      await dispatcher.processJobs();
+      console.log('✅ Call initiated successfully! Conversation ID:', conversationId);
 
       res.json({
         success: true,
-        message: `Initiating call to ${normalizedPhone}`,
-        callJobId: callJob.id,
-        campaignId: campaign.id,
-        leadId: lead.id,
+        message: `Call initiated to ${normalizedPhone}`,
+        conversationId: conversationId,
         phone: normalizedPhone
       });
 
