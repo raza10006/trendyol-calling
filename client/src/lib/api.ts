@@ -29,9 +29,6 @@ export const api = {
     
     return fetch('/api/leads/import-file', {
       method: 'POST',
-      headers: {
-        'Authorization': `Bearer dev-token`,
-      },
       body: formData
     }).then(response => {
       if (!response.ok) {
@@ -62,9 +59,6 @@ export const api = {
     
     return fetch('/api/campaigns/import-and-start', {
       method: 'POST',
-      headers: {
-        'Authorization': `Bearer dev-token`,
-      },
       body: formData
     }).then(async response => {
       if (!response.ok) {

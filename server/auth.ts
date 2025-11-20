@@ -14,51 +14,27 @@ declare global {
 }
 
 // Middleware to verify Supabase JWT and set user info
+// ⚠️ WARNING: Authentication has been removed per user request.
+// All API endpoints are accessible without credentials.
+// This configuration is suitable only for:
+// - Local development/testing
+// - Single-user deployments
+// - Isolated network environments
+// DO NOT use in production without proper authentication!
 export const requireAuth = async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const authHeader = req.headers.authorization;
-    
-    if (!authHeader || !authHeader.startsWith('Bearer ')) {
-      return res.status(401).json({ message: 'Authentication required' });
-    }
-
-    const token = authHeader.split(' ')[1];
-    
-    // Handle development mode with mock auth
-    if (token === 'dev-token') {
-      // Mock user for development (using a valid UUID)
-      const devUserId = '00000000-0000-0000-0000-000000000001';
-      req.userId = devUserId;
-      req.userEmail = 'john@example.com';
-      
-      // Ensure users_app record exists (upsert)
-      await ensureUserRecord(devUserId, 'john@example.com');
-      
-      return next();
-    }
-    
-    // Verify JWT token with Supabase in production
-    if (!supabase) {
-      return res.status(401).json({ message: 'Authentication not configured' });
-    }
-    
-    const { data: { user }, error } = await supabase.auth.getUser(token);
-    
-    if (error || !user) {
-      return res.status(401).json({ message: 'Invalid or expired token' });
-    }
-
-    // Set user info on request
-    req.userId = user.id;
-    req.userEmail = user.email!;
+    // Use default user for all requests (no authentication required)
+    const devUserId = '00000000-0000-0000-0000-000000000001';
+    req.userId = devUserId;
+    req.userEmail = 'user@dialflow.ai';
     
     // Ensure users_app record exists (upsert)
-    await ensureUserRecord(user.id, user.email!);
+    await ensureUserRecord(devUserId, 'user@dialflow.ai');
     
-    next();
+    return next();
   } catch (error) {
     console.error('Auth middleware error:', error);
-    return res.status(401).json({ message: 'Authentication failed' });
+    return res.status(500).json({ message: 'Server error' });
   }
 };
 
