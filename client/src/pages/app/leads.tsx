@@ -1,17 +1,18 @@
-import { useState } from 'react';
-import { useMutation } from '@tanstack/react-query';
+import { useState, useEffect } from 'react';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import { Card, CardContent } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useToast } from '@/hooks/use-toast';
 import { api } from '@/lib/api';
-import { Phone } from 'lucide-react';
+import { Phone, MessageSquare, FileText } from 'lucide-react';
 
 export default function LeadsPage() {
   const [phoneNumber, setPhoneNumber] = useState('');
   const [contactName, setContactName] = useState('');
   const [aiInstructions, setAiInstructions] = useState('');
+  const [conversationId, setConversationId] = useState<string | null>(null);
   const { toast } = useToast();
 
   // Instant call mutation
@@ -22,6 +23,12 @@ export default function LeadsPage() {
         title: 'Call initiated!',
         description: `AI agent is now calling ${data.phone}`,
       });
+      
+      // Save conversation ID for fetching transcript later
+      if (data.conversationId) {
+        setConversationId(data.conversationId);
+      }
+      
       // Reset form after successful call
       setPhoneNumber('');
       setContactName('');
@@ -34,6 +41,19 @@ export default function LeadsPage() {
         description: error.message || 'Failed to initiate call',
       });
     }
+  });
+
+  // Fetch conversation details
+  const { data: conversationData, refetch: refetchConversation } = useQuery({
+    queryKey: ['/api/calls/conversation', conversationId],
+    enabled: !!conversationId,
+    refetchInterval: (data) => {
+      // Keep polling every 5 seconds if conversation is still ongoing
+      if (data && (data.status === 'ongoing' || data.status === 'in_progress')) {
+        return 5000;
+      }
+      return false;
+    },
   });
 
   const handleInstantCall = (e: React.FormEvent) => {
@@ -54,18 +74,19 @@ export default function LeadsPage() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-purple-50 flex items-center justify-center p-6">
-      <Card className="border-2 shadow-xl max-w-2xl w-full">
-        <CardContent className="p-12">
-          <form onSubmit={handleInstantCall} className="space-y-6">
-            <div className="text-center mb-8">
-              <div className="mx-auto w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center mb-4">
-                <Phone className="h-8 w-8 text-blue-600" />
+      <div className="max-w-2xl w-full space-y-6">
+        <Card className="border-2 shadow-xl">
+          <CardContent className="p-12">
+            <form onSubmit={handleInstantCall} className="space-y-6">
+              <div className="text-center mb-8">
+                <div className="mx-auto w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center mb-4">
+                  <Phone className="h-8 w-8 text-blue-600" />
+                </div>
+                <h1 className="text-3xl font-bold text-gray-900 mb-2">AI Voice Call</h1>
+                <p className="text-gray-600">
+                  Enter a phone number and our AI agent will call immediately
+                </p>
               </div>
-              <h1 className="text-3xl font-bold text-gray-900 mb-2">AI Voice Call</h1>
-              <p className="text-gray-600">
-                Enter a phone number and our AI agent will call immediately
-              </p>
-            </div>
 
             <div className="space-y-4">
               <div>
@@ -133,17 +154,107 @@ export default function LeadsPage() {
               </Button>
             </div>
 
-            <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mt-6">
-              <div className="text-sm text-blue-800 space-y-1">
-                <p className="font-medium">ℹ️ How it works:</p>
-                <p>• AI agent calls the number immediately</p>
-                <p>• Powered by ElevenLabs voice technology</p>
-                <p>• Real-time conversational AI</p>
+              <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mt-6">
+                <div className="text-sm text-blue-800 space-y-1">
+                  <p className="font-medium">ℹ️ How it works:</p>
+                  <p>• AI agent calls the number immediately</p>
+                  <p>• Powered by ElevenLabs voice technology</p>
+                  <p>• Real-time conversational AI</p>
+                </div>
               </div>
-            </div>
-          </form>
-        </CardContent>
-      </Card>
+            </form>
+          </CardContent>
+        </Card>
+
+        {/* Conversation Details Section */}
+        {conversationId && (
+          <div className="space-y-4">
+            {/* Transcription */}
+            <Card className="border-2 shadow-lg">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-lg">
+                  <MessageSquare className="h-5 w-5 text-blue-600" />
+                  Call Transcription
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                {conversationData?.transcript ? (
+                  <div className="bg-gray-50 rounded-lg p-4 max-h-96 overflow-y-auto">
+                    <p className="text-sm text-gray-700 whitespace-pre-wrap">
+                      {conversationData.transcript}
+                    </p>
+                  </div>
+                ) : (
+                  <div className="text-center py-8">
+                    <div className="animate-pulse">
+                      <MessageSquare className="h-12 w-12 text-gray-300 mx-auto mb-2" />
+                      <p className="text-sm text-gray-500">
+                        {conversationData?.status === 'ongoing' || conversationData?.status === 'in_progress'
+                          ? 'Call in progress...'
+                          : 'Waiting for transcription...'}
+                      </p>
+                    </div>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            {/* Call Summary */}
+            <Card className="border-2 shadow-lg">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-lg">
+                  <FileText className="h-5 w-5 text-indigo-600" />
+                  Call Summary
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                {conversationData?.analysis?.call_successful !== undefined ? (
+                  <div className="space-y-3">
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="bg-gray-50 rounded-lg p-3">
+                        <p className="text-xs text-gray-500 mb-1">Status</p>
+                        <p className="text-sm font-medium">
+                          {conversationData.analysis.call_successful ? (
+                            <span className="text-green-600">✓ Successful</span>
+                          ) : (
+                            <span className="text-red-600">✗ Unsuccessful</span>
+                          )}
+                        </p>
+                      </div>
+                      <div className="bg-gray-50 rounded-lg p-3">
+                        <p className="text-xs text-gray-500 mb-1">Duration</p>
+                        <p className="text-sm font-medium">
+                          {conversationData.metadata?.duration 
+                            ? `${Math.round(conversationData.metadata.duration / 1000)}s`
+                            : 'N/A'}
+                        </p>
+                      </div>
+                    </div>
+                    {conversationData.analysis.call_summary && (
+                      <div className="bg-indigo-50 border border-indigo-200 rounded-lg p-4 mt-3">
+                        <p className="text-sm text-indigo-900 whitespace-pre-wrap">
+                          {conversationData.analysis.call_summary}
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div className="text-center py-8">
+                    <div className="animate-pulse">
+                      <FileText className="h-12 w-12 text-gray-300 mx-auto mb-2" />
+                      <p className="text-sm text-gray-500">
+                        {conversationData?.status === 'ongoing' || conversationData?.status === 'in_progress'
+                          ? 'Call in progress...'
+                          : 'Generating summary...'}
+                      </p>
+                    </div>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+        )}
+      </div>
     </div>
   );
 }
