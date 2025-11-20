@@ -89,9 +89,9 @@ export default function LeadsPage() {
       <header className="border-b border-gray-200">
         <div className="px-8 py-4 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <img src={mashreqLogo} alt="Mashreq Bank" className="h-9" />
+            <img src={mashreqLogo} alt="Mashreq Bank" className="h-12" />
             <div className="border-l border-gray-300 pl-3">
-              <h1 className="text-sm font-semibold text-gray-900">Customer Support</h1>
+              <h1 className="text-sm font-semibold text-gray-900">Outbound Calling</h1>
               <p className="text-xs text-gray-500">AI-POWERED SUPPORT</p>
             </div>
           </div>
@@ -119,11 +119,11 @@ export default function LeadsPage() {
             </h1>
 
             <p className="text-lg text-gray-600 mb-4">
-              Reach hundreds of Mashreq customers instantly with AI-powered outbound calls that deliver personalized product offers, upgrades, and follow-ups — fully automated and available 24/7.
+              Reach thousands of Mashreq customers instantly with AI-powered outbound calls that deliver personalized product offers, upgrades, and follow-ups — fully automated and available 24/7.
             </p>
 
             <p className="text-md text-gray-500 mb-10" dir="rtl">
-              يقوم نظام الذكاء الاصطناعي بالاتصال بعملائك مباشرة لتقديم عروض وترقيات وخدمات جديدة بكل سهولة وسرعة.
+              يقوم نظام الذكاء الاصطناعي بالاتصال بآلاف عملائك مباشرة لتقديم عروض وترقيات وخدمات جديدة بكل سهولة وسرعة.
             </p>
 
             {/* Feature Cards */}
@@ -133,7 +133,7 @@ export default function LeadsPage() {
                   <Phone className="h-5 w-5 text-orange-600" />
                 </div>
                 <h3 className="text-sm font-semibold text-gray-900 mb-1">High-Volume Calling</h3>
-                <p className="text-xs text-gray-500">Reach hundreds of customers simultaneously with automated AI dialing.</p>
+                <p className="text-xs text-gray-500">Reach thousands of customers simultaneously with automated AI dialing.</p>
               </div>
               
               <div className="bg-white border border-gray-200 rounded-xl p-4">
