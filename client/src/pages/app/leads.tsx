@@ -48,6 +48,7 @@ export default function LeadsPage() {
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [callHistory, setCallHistory] = useState<CallHistoryItem[]>([]);
   const [viewingHistoryId, setViewingHistoryId] = useState<string | null>(null);
+  const [activeCallMetadata, setActiveCallMetadata] = useState<{ name?: string; phone: string } | null>(null);
   const { toast } = useToast();
 
   // Instant call mutation
@@ -59,9 +60,13 @@ export default function LeadsPage() {
         description: `AI agent is now calling ${data.phone}`,
       });
       
-      // Save conversation ID for fetching transcript later
+      // Save conversation ID and metadata for fetching transcript later
       if (data.conversationId) {
         setConversationId(data.conversationId);
+        setActiveCallMetadata({
+          name: contactName || undefined,
+          phone: data.phone || phoneNumber
+        });
       }
       
       // Reset form after successful call
@@ -106,18 +111,27 @@ export default function LeadsPage() {
 
   // Save to history when call completes
   useEffect(() => {
-    if (conversationData?.analysis?.transcript_summary && conversationId) {
-      const historyItem: CallHistoryItem = {
-        conversationId,
-        phoneNumber: conversationData.metadata?.from_number || 'Unknown',
-        contactName: contactName || undefined,
-        timestamp: new Date().toISOString(),
-        summary: conversationData.analysis.transcript_summary,
-      };
-      saveToCallHistory(historyItem);
-      setCallHistory(getCallHistory());
+    if (conversationData?.analysis?.transcript_summary && conversationId && activeCallMetadata) {
+      // Check if already saved to prevent duplicates
+      const existing = getCallHistory();
+      const alreadySaved = existing.some(item => item.conversationId === conversationId);
+      
+      if (!alreadySaved) {
+        const historyItem: CallHistoryItem = {
+          conversationId,
+          phoneNumber: activeCallMetadata.phone,
+          contactName: activeCallMetadata.name,
+          timestamp: new Date().toISOString(),
+          summary: conversationData.analysis.transcript_summary,
+        };
+        saveToCallHistory(historyItem);
+        setCallHistory(getCallHistory());
+        
+        // Clear metadata after saving
+        setActiveCallMetadata(null);
+      }
     }
-  }, [conversationData, conversationId, contactName]);
+  }, [conversationData, conversationId, activeCallMetadata]);
 
   // Fetch conversation details for viewing history
   const { data: historyConversationData } = useQuery({
