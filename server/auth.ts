@@ -25,11 +25,14 @@ export const requireAuth = async (req: Request, res: Response, next: NextFunctio
   try {
     // Use default user for all requests (no authentication required)
     const devUserId = '00000000-0000-0000-0000-000000000001';
-    req.userId = devUserId;
-    req.userEmail = 'user@dialflow.ai';
+    const devEmail = 'user@dialflow.ai';
     
     // Ensure users_app record exists (upsert)
-    await ensureUserRecord(devUserId, 'user@dialflow.ai');
+    const user = await ensureUserRecord(devUserId, devEmail);
+    
+    // Use the actual user ID from database (might be different if user already exists)
+    req.userId = user.id;
+    req.userEmail = user.email;
     
     return next();
   } catch (error) {
