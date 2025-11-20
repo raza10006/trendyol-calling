@@ -110,20 +110,28 @@ class CallDispatcher {
         console.log('📋 Fetching job details for:', {
           jobId: job.id,
           campaignId: job.campaignId,
-          leadId: job.leadId,
-          userId: job.userId
+          leadId: job.leadId
         });
       }
 
-      const campaign = await storage.getCampaignById(job.campaignId, job.userId);
-      const lead = await storage.getLeadById(job.leadId, job.userId);
-      const user = await storage.getUser(job.userId);
+      // First get campaign to find userId
+      const campaigns = await storage.getCampaigns(''); // Get all campaigns to find this one
+      const campaign = campaigns.find((c: any) => c.id === job.campaignId);
+      
+      if (!campaign) {
+        throw new Error(`Campaign not found: ${job.campaignId}`);
+      }
+
+      const userId = campaign.userId;
+      const lead = await storage.getLeadById(job.leadId, userId);
+      const user = await storage.getUser(userId);
 
       if (DEBUG_DIAGNOSTICS) {
         console.log('📋 Job details fetched:', {
           hasCampaign: !!campaign,
           hasLead: !!lead,
-          hasUser: !!user
+          hasUser: !!user,
+          userId: userId
         });
       }
 
