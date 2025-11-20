@@ -47,8 +47,9 @@ export default function LeadsPage() {
   const { data: conversationData, refetch: refetchConversation } = useQuery({
     queryKey: ['/api/calls/conversation', conversationId],
     enabled: !!conversationId,
-    refetchInterval: (data) => {
+    refetchInterval: (query) => {
       // Keep polling every 5 seconds if conversation is still ongoing
+      const data = query.state.data;
       if (data && (data.status === 'ongoing' || data.status === 'in_progress')) {
         return 5000;
       }
