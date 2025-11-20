@@ -1156,7 +1156,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Get conversation details from ElevenLabs
-  app.get("/api/calls/conversation/:conversationId", requireAuth, async (req, res) => {
+  app.get("/api/calls/conversation/:conversationId", async (req, res) => {
     try {
       const { conversationId } = req.params;
 
