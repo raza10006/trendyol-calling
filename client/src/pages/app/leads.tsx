@@ -8,7 +8,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import { api } from '@/lib/api';
-import { Phone, MessageSquare, FileText, Clock, DollarSign, CheckCircle2, XCircle } from 'lucide-react';
+import { Phone, MessageSquare, FileText, Clock, DollarSign, CheckCircle2, XCircle, TrendingUp, Users } from 'lucide-react';
+import mashreqLogo from '@assets/image_1763679997712.png';
 
 export default function LeadsPage() {
   const [phoneNumber, setPhoneNumber] = useState('');
@@ -83,93 +84,128 @@ export default function LeadsPage() {
 
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-purple-50 flex items-center justify-center p-6">
-      <div className="max-w-2xl w-full space-y-6">
-        <Card className="border-2 shadow-xl">
-          <CardContent className="p-12">
+    <div className="min-h-screen bg-gradient-to-br from-orange-50 via-white to-orange-50/30">
+      {/* Header with Logo */}
+      <div className="bg-white border-b border-orange-100 shadow-sm">
+        <div className="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
+          <img src={mashreqLogo} alt="Mashreq Bank" className="h-10" />
+          <div className="flex items-center gap-3">
+            <TrendingUp className="h-5 w-5 text-orange-500" />
+            <span className="text-sm font-semibold text-gray-700">Customer Outreach Platform</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Main Content */}
+      <div className="max-w-4xl mx-auto px-6 py-8 space-y-6">
+        {/* Hero Section */}
+        <div className="bg-gradient-to-r from-orange-500 to-orange-600 rounded-2xl p-8 text-white shadow-lg">
+          <div className="flex items-center gap-4 mb-4">
+            <div className="bg-white/20 backdrop-blur-sm rounded-full p-3">
+              <Users className="h-8 w-8" />
+            </div>
+            <div>
+              <h1 className="text-3xl font-bold">Mashreq Customer Outreach</h1>
+              <p className="text-orange-100 text-lg">AI-Powered Upselling & Cross-Selling Platform</p>
+            </div>
+          </div>
+          <p className="text-white/90">
+            Connect with your customers instantly using advanced AI voice technology. Drive engagement, boost conversions, and deliver personalized banking solutions.
+          </p>
+        </div>
+
+        {/* Calling Card */}
+        <Card className="border-2 border-orange-100 shadow-xl">
+          <CardContent className="p-8">
             <form onSubmit={handleInstantCall} className="space-y-6">
-              <div className="text-center mb-8">
-                <div className="mx-auto w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center mb-4">
-                  <Phone className="h-8 w-8 text-blue-600" />
+              <div className="text-center mb-6">
+                <div className="mx-auto w-16 h-16 bg-gradient-to-br from-orange-500 to-orange-600 rounded-full flex items-center justify-center mb-4 shadow-lg">
+                  <Phone className="h-8 w-8 text-white" />
                 </div>
-                <h1 className="text-3xl font-bold text-gray-900 mb-2">AI Voice Call</h1>
+                <h2 className="text-2xl font-bold text-gray-900 mb-2">Initiate Customer Call</h2>
                 <p className="text-gray-600">
-                  Enter a phone number and our AI agent will call immediately
+                  Enter customer details to start an AI-powered outreach call
                 </p>
               </div>
 
             <div className="space-y-4">
               <div>
-                <label htmlFor="phone-input" className="block text-sm font-medium text-gray-700 mb-2">
-                  Phone Number *
+                <label htmlFor="phone-input" className="block text-sm font-semibold text-gray-700 mb-2">
+                  Customer Phone Number *
                 </label>
                 <Input
                   id="phone-input"
                   type="tel"
-                  placeholder="+1 (555) 123-4567"
+                  placeholder="+971 50 123 4567"
                   value={phoneNumber}
                   onChange={(e) => setPhoneNumber(e.target.value)}
-                  className="h-14 text-lg"
+                  className="h-14 text-lg border-orange-200 focus:border-orange-500 focus:ring-orange-500"
                   data-testid="input-phone-number"
                   disabled={instantCallMutation.isPending}
                 />
                 <p className="text-xs text-gray-500 mt-1">
-                  Enter with country code (e.g., +1 for US) or 10-digit number
+                  Enter UAE number with country code (+971) or international format
                 </p>
               </div>
 
               <div>
-                <label htmlFor="name-input" className="block text-sm font-medium text-gray-700 mb-2">
-                  Contact Name (Optional)
+                <label htmlFor="name-input" className="block text-sm font-semibold text-gray-700 mb-2">
+                  Customer Name (Optional)
                 </label>
                 <Input
                   id="name-input"
                   type="text"
-                  placeholder="John Doe"
+                  placeholder="Ahmed Al Maktoum"
                   value={contactName}
                   onChange={(e) => setContactName(e.target.value)}
-                  className="h-12"
+                  className="h-12 border-orange-200 focus:border-orange-500 focus:ring-orange-500"
                   data-testid="input-contact-name"
                   disabled={instantCallMutation.isPending}
                 />
               </div>
 
               <div>
-                <label htmlFor="ai-instructions" className="block text-sm font-medium text-gray-700 mb-2">
-                  AI Instructions (Optional)
+                <label htmlFor="ai-instructions" className="block text-sm font-semibold text-gray-700 mb-2">
+                  Campaign Instructions (Optional)
                 </label>
                 <Textarea
                   id="ai-instructions"
-                  placeholder="You are a friendly assistant calling to follow up on..."
+                  placeholder="Example: Promote Mashreq Platinum Plus Credit Card with 10X rewards..."
                   value={aiInstructions}
                   onChange={(e) => setAiInstructions(e.target.value)}
-                  className="h-24 resize-none"
+                  className="h-24 resize-none border-orange-200 focus:border-orange-500 focus:ring-orange-500"
                   data-testid="input-ai-instructions"
                   disabled={instantCallMutation.isPending}
                 />
                 <p className="text-xs text-gray-500 mt-1">
-                  Customize how the AI agent should behave during the call
+                  Specify the product/service to promote and key talking points
                 </p>
               </div>
 
               <Button
                 type="submit"
                 size="lg"
-                className="w-full h-14 text-lg bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700"
+                className="w-full h-14 text-lg font-semibold bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 shadow-lg hover:shadow-xl transition-all"
                 disabled={instantCallMutation.isPending || !phoneNumber.trim()}
                 data-testid="button-start-call"
               >
                 <Phone className="h-5 w-5 mr-2" />
-                {instantCallMutation.isPending ? 'Initiating Call...' : 'Start AI Call'}
+                {instantCallMutation.isPending ? 'Initiating Call...' : 'Start Customer Call'}
               </Button>
             </div>
 
-              <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mt-6">
-                <div className="text-sm text-blue-800 space-y-1">
-                  <p className="font-medium">ℹ️ How it works:</p>
-                  <p>• AI agent calls the number immediately</p>
-                  <p>• Advanced voice AI technology</p>
-                  <p>• Real-time conversational intelligence</p>
+              <div className="bg-gradient-to-r from-orange-50 to-orange-100/50 border border-orange-200 rounded-xl p-5 mt-6">
+                <div className="text-sm text-gray-700 space-y-2">
+                  <p className="font-semibold text-orange-900 flex items-center gap-2">
+                    <TrendingUp className="h-4 w-4" />
+                    Platform Benefits:
+                  </p>
+                  <ul className="space-y-1 ml-6">
+                    <li>• Instant AI-powered customer engagement</li>
+                    <li>• Personalized banking product recommendations</li>
+                    <li>• Real-time conversation analytics and insights</li>
+                    <li>• Automated upselling and cross-selling opportunities</li>
+                  </ul>
                 </div>
               </div>
             </form>
@@ -178,14 +214,14 @@ export default function LeadsPage() {
 
         {/* Conversation Details Section */}
         {conversationId && conversationData && (
-          <Card className="border-2 shadow-lg">
-            <CardHeader className="border-b">
+          <Card className="border-2 border-orange-100 shadow-lg">
+            <CardHeader className="border-b border-orange-100 bg-gradient-to-r from-orange-50 to-white">
               <div className="flex items-center justify-between">
-                <CardTitle className="text-xl">
-                  Conversation Details
+                <CardTitle className="text-xl font-bold text-gray-900">
+                  Call Analytics & Insights
                 </CardTitle>
                 {conversationData.analysis?.call_successful !== undefined && (
-                  <Badge variant={conversationData.analysis.call_successful === 'success' ? 'default' : 'destructive'} className="text-sm">
+                  <Badge variant={conversationData.analysis.call_successful === 'success' ? 'default' : 'destructive'} className={`text-sm ${conversationData.analysis.call_successful === 'success' ? 'bg-green-100 text-green-800 hover:bg-green-100' : ''}`}>
                     {conversationData.analysis.call_successful === 'success' ? (
                       <><CheckCircle2 className="h-4 w-4 mr-1" /> Successful</>
                     ) : (
@@ -197,11 +233,11 @@ export default function LeadsPage() {
             </CardHeader>
             <CardContent className="p-0">
               <Tabs defaultValue="overview" className="w-full">
-                <TabsList className="w-full justify-start border-b rounded-none bg-gray-50 p-0">
-                  <TabsTrigger value="overview" className="rounded-none border-b-2 border-transparent data-[state=active]:border-blue-600 data-[state=active]:bg-transparent">
+                <TabsList className="w-full justify-start border-b rounded-none bg-orange-50/50 p-0">
+                  <TabsTrigger value="overview" className="rounded-none border-b-2 border-transparent data-[state=active]:border-orange-500 data-[state=active]:bg-transparent data-[state=active]:text-orange-600 font-semibold">
                     Overview
                   </TabsTrigger>
-                  <TabsTrigger value="transcription" className="rounded-none border-b-2 border-transparent data-[state=active]:border-blue-600 data-[state=active]:bg-transparent">
+                  <TabsTrigger value="transcription" className="rounded-none border-b-2 border-transparent data-[state=active]:border-orange-500 data-[state=active]:bg-transparent data-[state=active]:text-orange-600 font-semibold">
                     Transcription
                   </TabsTrigger>
                 </TabsList>
@@ -214,8 +250,8 @@ export default function LeadsPage() {
                       {/* Summary Section */}
                       {conversationData.analysis?.transcript_summary ? (
                         <div>
-                          <h3 className="text-sm font-semibold text-gray-700 mb-3">Summary</h3>
-                          <div className="bg-gray-50 border border-gray-200 rounded-lg p-4">
+                          <h3 className="text-sm font-semibold text-gray-700 mb-3">Call Summary</h3>
+                          <div className="bg-gradient-to-br from-orange-50 to-orange-100/30 border border-orange-200 rounded-lg p-4">
                             <p className="text-sm text-gray-800 leading-relaxed">
                               {conversationData.analysis.transcript_summary}
                             </p>
@@ -232,24 +268,31 @@ export default function LeadsPage() {
 
                       {/* Call Status */}
                       <div>
-                        <h3 className="text-sm font-semibold text-gray-700 mb-3">Call status</h3>
+                        <h3 className="text-sm font-semibold text-gray-700 mb-3">Outcome Status</h3>
                         <div className="flex items-center gap-2">
                           {conversationData.analysis?.call_successful === 'success' ? (
-                            <Badge variant="default" className="bg-green-100 text-green-800 hover:bg-green-100">
-                              Successful
+                            <Badge variant="default" className="bg-green-100 text-green-800 hover:bg-green-100 border border-green-200">
+                              <CheckCircle2 className="h-3 w-3 mr-1" />
+                              Successful Engagement
                             </Badge>
                           ) : conversationData.analysis?.call_successful ? (
-                            <Badge variant="destructive">Failed</Badge>
+                            <Badge variant="destructive">
+                              <XCircle className="h-3 w-3 mr-1" />
+                              Unsuccessful
+                            </Badge>
                           ) : (
-                            <Badge variant="secondary">Processing...</Badge>
+                            <Badge variant="secondary" className="bg-orange-100 text-orange-800">
+                              <Clock className="h-3 w-3 mr-1" />
+                              Processing...
+                            </Badge>
                           )}
                         </div>
                       </div>
                     </div>
 
                     {/* Metadata Sidebar */}
-                    <div className="bg-gray-50 border border-gray-200 rounded-lg p-4 space-y-4 h-fit">
-                      <h3 className="text-sm font-semibold text-gray-700">Metadata</h3>
+                    <div className="bg-gradient-to-br from-orange-50 to-orange-100/20 border border-orange-200 rounded-lg p-4 space-y-4 h-fit">
+                      <h3 className="text-sm font-semibold text-orange-900">Call Metadata</h3>
                       
                       <div className="space-y-3">
                         {/* Date */}
@@ -298,11 +341,11 @@ export default function LeadsPage() {
                     <div className="space-y-4 max-h-[600px] overflow-y-auto">
                       {conversationData.transcript.map((message: any, index: number) => (
                         <div key={index} className={`flex ${message.role === 'agent' ? 'justify-start' : 'justify-end'}`}>
-                          <div className={`max-w-[80%] ${message.role === 'agent' ? 'bg-white border border-gray-200' : 'bg-blue-50 border border-blue-200'} rounded-lg p-4`}>
+                          <div className={`max-w-[80%] ${message.role === 'agent' ? 'bg-white border border-orange-200' : 'bg-gradient-to-br from-orange-50 to-orange-100/50 border border-orange-300'} rounded-lg p-4 shadow-sm`}>
                             <div className="flex items-center gap-2 mb-2">
-                              <div className={`w-2 h-2 rounded-full ${message.role === 'agent' ? 'bg-green-500' : 'bg-blue-500'}`} />
+                              <div className={`w-2 h-2 rounded-full ${message.role === 'agent' ? 'bg-orange-500' : 'bg-blue-500'}`} />
                               <p className="text-xs font-semibold text-gray-700">
-                                {message.role === 'agent' ? conversationData.agent_name || 'AI Agent' : 'User'}
+                                {message.role === 'agent' ? 'Mashreq AI Agent' : 'Customer'}
                               </p>
                             </div>
                             <p className="text-sm text-gray-800 leading-relaxed whitespace-pre-wrap">
