@@ -114,17 +114,9 @@ export default function LeadsPage() {
             </div>
 
             {/* Main Heading */}
-            <h1 className="text-4xl lg:text-5xl font-bold text-gray-900 mb-6 leading-tight">
+            <h1 className="text-4xl lg:text-5xl font-bold text-gray-900 mb-10 leading-tight">
               Your <span className="text-orange-600">AI Sales Caller</span> for<br />Upselling & Cross-Selling
             </h1>
-
-            <p className="text-lg text-gray-600 mb-4">
-              Reach thousands of Mashreq customers instantly with AI-powered outbound calls that deliver personalized product offers, upgrades, and follow-ups — fully automated and available 24/7.
-            </p>
-
-            <p className="text-md text-gray-500 mb-10" dir="rtl">
-              يقوم نظام الذكاء الاصطناعي بالاتصال بآلاف عملائك مباشرة لتقديم عروض وترقيات وخدمات جديدة بكل سهولة وسرعة.
-            </p>
 
             {/* Feature Cards */}
             <div className="grid grid-cols-3 gap-4 mb-12">
