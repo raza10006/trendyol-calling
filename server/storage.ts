@@ -433,7 +433,7 @@ export class DatabaseStorage implements IStorage {
   async createUser(user: InsertUserApp): Promise<UserApp> {
     const userWithId = {
       ...user,
-      id: crypto.randomUUID()
+      id: user.id || crypto.randomUUID()
     };
     const result = await db.insert(usersApp).values(userWithId).returning();
     return result[0];
