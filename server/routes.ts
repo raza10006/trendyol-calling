@@ -938,13 +938,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Get ElevenLabs credentials
       const elevenLabsApiKey = process.env.ELEVENLABS_API_KEY;
       const agentId = process.env.ELEVENLABS_AGENT_ID;
-      const phoneNumberId = process.env.ELEVENLABS_PHONE_NUMBER_ID;
+      // Hardcoded correct phone number ID
+      const phoneNumberId = 'phnum_4101k9j74npkf4k9pkemfb8drvz7';
 
-      if (!elevenLabsApiKey || !agentId || !phoneNumberId) {
+      if (!elevenLabsApiKey || !agentId) {
         console.error('Missing ElevenLabs credentials:', {
           hasApiKey: !!elevenLabsApiKey,
-          hasAgentId: !!agentId,
-          hasPhoneNumberId: !!phoneNumberId
+          hasAgentId: !!agentId
         });
         return res.status(500).json({ message: "ElevenLabs not configured" });
       }
