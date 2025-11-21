@@ -343,8 +343,105 @@ export default function LeadsPage() {
           </CardContent>
         </Card>
 
-        {/* Conversation Details Section */}
-        {conversationId && (
+        {/* Current Call Results Section - Always Visible */}
+        <Card className="border-2 border-orange-100 shadow-lg">
+          <CardHeader className="border-b border-orange-100 bg-gradient-to-r from-orange-50 to-white">
+            <div className="flex items-center justify-between">
+              <CardTitle className="text-xl font-bold text-gray-900 flex items-center gap-2">
+                <FileText className="h-5 w-5 text-orange-600" />
+                Call Results
+              </CardTitle>
+              {conversationId && conversationData?.analysis?.call_successful !== undefined && (
+                <Badge variant={conversationData.analysis.call_successful === 'success' ? 'default' : 'destructive'} className={`text-sm ${conversationData.analysis.call_successful === 'success' ? 'bg-green-100 text-green-800 hover:bg-green-100' : ''}`}>
+                  {conversationData.analysis.call_successful === 'success' ? (
+                    <><CheckCircle2 className="h-4 w-4 mr-1" /> Successful</>
+                  ) : (
+                    <><XCircle className="h-4 w-4 mr-1" /> Failed</>
+                  )}
+                </Badge>
+              )}
+            </div>
+          </CardHeader>
+          <CardContent className="p-6">
+            {!conversationId ? (
+              <div className="text-center py-12">
+                <Phone className="h-16 w-16 text-gray-200 mx-auto mb-4" />
+                <p className="text-gray-500 text-sm">No active call. Results will appear here after you start a call.</p>
+              </div>
+            ) : (
+              <div className="space-y-6">
+                {/* Call Summary Section */}
+                <div>
+                  <h3 className="text-base font-semibold text-gray-900 mb-3 flex items-center gap-2">
+                    <FileText className="h-4 w-4 text-orange-600" />
+                    Call Summary
+                  </h3>
+                  {conversationData?.analysis?.transcript_summary ? (
+                    <div className="bg-gradient-to-br from-orange-50 to-orange-100/30 border border-orange-200 rounded-lg p-5">
+                      <p className="text-sm text-gray-800 leading-relaxed whitespace-pre-wrap">
+                        {conversationData.analysis.transcript_summary}
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="bg-gray-50 border border-gray-200 rounded-lg p-8 text-center">
+                      <div className="animate-pulse">
+                        <div className="h-4 bg-gray-200 rounded w-3/4 mx-auto mb-3"></div>
+                        <div className="h-4 bg-gray-200 rounded w-1/2 mx-auto"></div>
+                      </div>
+                      <p className="text-sm text-gray-500 mt-4">Generating call summary...</p>
+                    </div>
+                  )}
+                </div>
+
+                {/* Call Transcription Section */}
+                <div>
+                  <h3 className="text-base font-semibold text-gray-900 mb-3 flex items-center gap-2">
+                    <MessageSquare className="h-4 w-4 text-orange-600" />
+                    Full Transcription
+                  </h3>
+                  {conversationData?.transcript && Array.isArray(conversationData.transcript) && conversationData.transcript.length > 0 ? (
+                    <div className="space-y-3 max-h-[500px] overflow-y-auto bg-white border border-gray-200 rounded-lg p-4">
+                      {conversationData.transcript.map((message: any, index: number) => (
+                        <div key={index} className={`flex ${message.role === 'agent' ? 'justify-start' : 'justify-end'}`}>
+                          <div className={`max-w-[85%] ${message.role === 'agent' ? 'bg-orange-50 border border-orange-200' : 'bg-blue-50 border border-blue-200'} rounded-lg p-3 shadow-sm`}>
+                            <div className="flex items-center gap-2 mb-1">
+                              <div className={`w-2 h-2 rounded-full ${message.role === 'agent' ? 'bg-orange-500' : 'bg-blue-500'}`} />
+                              <p className="text-xs font-semibold text-gray-700">
+                                {message.role === 'agent' ? 'Mashreq AI Agent' : 'Customer'}
+                              </p>
+                              {message.time_in_call_secs !== undefined && (
+                                <p className="text-xs text-gray-400 ml-auto">
+                                  {Math.floor(message.time_in_call_secs / 60)}:{String(Math.floor(message.time_in_call_secs % 60)).padStart(2, '0')}
+                                </p>
+                              )}
+                            </div>
+                            <p className="text-sm text-gray-800 leading-relaxed whitespace-pre-wrap">
+                              {message.message || message.text}
+                            </p>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="bg-gray-50 border border-gray-200 rounded-lg p-8 text-center">
+                      <div className="animate-pulse">
+                        <MessageSquare className="h-12 w-12 text-gray-300 mx-auto mb-3" />
+                        <p className="text-sm text-gray-500">
+                          {conversationData?.status === 'ongoing' || conversationData?.status === 'in_progress'
+                            ? 'Call in progress... Transcription will appear here.'
+                            : 'Fetching transcription...'}
+                        </p>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Previous implementation for backwards compatibility */}
+        {conversationId && false && (
           <Card className="border-2 border-orange-100 shadow-lg">
             <CardHeader className="border-b border-orange-100 bg-gradient-to-r from-orange-50 to-white">
               <div className="flex items-center justify-between">
