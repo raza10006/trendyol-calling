@@ -8,47 +8,14 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import { api } from '@/lib/api';
-import { Phone, MessageSquare, FileText, Clock, DollarSign, CheckCircle2, XCircle, TrendingUp, Users, Shield, Zap, CircleDot, History } from 'lucide-react';
+import { Phone, MessageSquare, FileText, Clock, DollarSign, CheckCircle2, XCircle, TrendingUp, Users, Shield, Zap, CircleDot } from 'lucide-react';
 import mashreqLogo from '@assets/image_1763679997712.png';
-
-// Call History localStorage helpers
-interface CallHistoryItem {
-  conversationId: string;
-  phoneNumber: string;
-  contactName?: string;
-  timestamp: string;
-  summary?: string;
-}
-
-const CALL_HISTORY_KEY = 'mashreq_call_history';
-
-function getCallHistory(): CallHistoryItem[] {
-  try {
-    const stored = localStorage.getItem(CALL_HISTORY_KEY);
-    return stored ? JSON.parse(stored) : [];
-  } catch {
-    return [];
-  }
-}
-
-function saveToCallHistory(item: CallHistoryItem) {
-  try {
-    const history = getCallHistory();
-    const updated = [item, ...history].slice(0, 50); // Keep last 50 calls
-    localStorage.setItem(CALL_HISTORY_KEY, JSON.stringify(updated));
-  } catch (error) {
-    console.error('Failed to save call history:', error);
-  }
-}
 
 export default function LeadsPage() {
   const [phoneNumber, setPhoneNumber] = useState('');
   const [contactName, setContactName] = useState('');
   const [aiInstructions, setAiInstructions] = useState('');
   const [conversationId, setConversationId] = useState<string | null>(null);
-  const [callHistory, setCallHistory] = useState<CallHistoryItem[]>([]);
-  const [viewingHistoryId, setViewingHistoryId] = useState<string | null>(null);
-  const [activeCallMetadata, setActiveCallMetadata] = useState<{ name?: string; phone: string } | null>(null);
   const { toast } = useToast();
 
   // Instant call mutation
@@ -60,13 +27,9 @@ export default function LeadsPage() {
         description: `AI agent is now calling ${data.phone}`,
       });
       
-      // Save conversation ID and metadata for fetching transcript later
+      // Save conversation ID for fetching transcript later
       if (data.conversationId) {
         setConversationId(data.conversationId);
-        setActiveCallMetadata({
-          name: contactName || undefined,
-          phone: data.phone || phoneNumber
-        });
       }
       
       // Reset form after successful call
@@ -82,11 +45,6 @@ export default function LeadsPage() {
       });
     }
   });
-
-  // Load call history on mount
-  useEffect(() => {
-    setCallHistory(getCallHistory());
-  }, []);
 
   // Fetch conversation details
   const { data: conversationData, refetch: refetchConversation } = useQuery({
@@ -108,43 +66,6 @@ export default function LeadsPage() {
       return false;
     },
   }) as { data: any; refetch: any };
-
-  // Save to history when call completes
-  useEffect(() => {
-    if (conversationData?.analysis?.transcript_summary && conversationId && activeCallMetadata) {
-      // Check if already saved to prevent duplicates
-      const existing = getCallHistory();
-      const alreadySaved = existing.some(item => item.conversationId === conversationId);
-      
-      if (!alreadySaved) {
-        const historyItem: CallHistoryItem = {
-          conversationId,
-          phoneNumber: activeCallMetadata.phone,
-          contactName: activeCallMetadata.name,
-          timestamp: new Date().toISOString(),
-          summary: conversationData.analysis.transcript_summary,
-        };
-        saveToCallHistory(historyItem);
-        setCallHistory(getCallHistory());
-        
-        // Clear metadata after saving
-        setActiveCallMetadata(null);
-      }
-    }
-  }, [conversationData, conversationId, activeCallMetadata]);
-
-  // Fetch conversation details for viewing history
-  const { data: historyConversationData } = useQuery({
-    queryKey: ['/api/calls/conversation', viewingHistoryId],
-    queryFn: async () => {
-      const response = await fetch(`/api/calls/conversation/${viewingHistoryId}`);
-      if (!response.ok) {
-        throw new Error('Failed to fetch conversation');
-      }
-      return response.json();
-    },
-    enabled: !!viewingHistoryId,
-  }) as { data: any };
 
   const handleInstantCall = (e: React.FormEvent) => {
     e.preventDefault();
@@ -343,112 +264,15 @@ export default function LeadsPage() {
           </CardContent>
         </Card>
 
-        {/* Current Call Results Section - Always Visible */}
-        <Card className="border-2 border-orange-100 shadow-lg">
-          <CardHeader className="border-b border-orange-100 bg-gradient-to-r from-orange-50 to-white">
-            <div className="flex items-center justify-between">
-              <CardTitle className="text-xl font-bold text-gray-900 flex items-center gap-2">
-                <FileText className="h-5 w-5 text-orange-600" />
-                Call Results
-              </CardTitle>
-              {conversationId && conversationData?.analysis?.call_successful !== undefined && (
-                <Badge variant={conversationData.analysis.call_successful === 'success' ? 'default' : 'destructive'} className={`text-sm ${conversationData.analysis.call_successful === 'success' ? 'bg-green-100 text-green-800 hover:bg-green-100' : ''}`}>
-                  {conversationData.analysis.call_successful === 'success' ? (
-                    <><CheckCircle2 className="h-4 w-4 mr-1" /> Successful</>
-                  ) : (
-                    <><XCircle className="h-4 w-4 mr-1" /> Failed</>
-                  )}
-                </Badge>
-              )}
-            </div>
-          </CardHeader>
-          <CardContent className="p-6">
-            {!conversationId ? (
-              <div className="text-center py-12">
-                <Phone className="h-16 w-16 text-gray-200 mx-auto mb-4" />
-                <p className="text-gray-500 text-sm">No active call. Results will appear here after you start a call.</p>
-              </div>
-            ) : (
-              <div className="space-y-6">
-                {/* Call Summary Section */}
-                <div>
-                  <h3 className="text-base font-semibold text-gray-900 mb-3 flex items-center gap-2">
-                    <FileText className="h-4 w-4 text-orange-600" />
-                    Call Summary
-                  </h3>
-                  {conversationData?.analysis?.transcript_summary ? (
-                    <div className="bg-gradient-to-br from-orange-50 to-orange-100/30 border border-orange-200 rounded-lg p-5">
-                      <p className="text-sm text-gray-800 leading-relaxed whitespace-pre-wrap">
-                        {conversationData.analysis.transcript_summary}
-                      </p>
-                    </div>
-                  ) : (
-                    <div className="bg-gray-50 border border-gray-200 rounded-lg p-8 text-center">
-                      <div className="animate-pulse">
-                        <div className="h-4 bg-gray-200 rounded w-3/4 mx-auto mb-3"></div>
-                        <div className="h-4 bg-gray-200 rounded w-1/2 mx-auto"></div>
-                      </div>
-                      <p className="text-sm text-gray-500 mt-4">Generating call summary...</p>
-                    </div>
-                  )}
-                </div>
-
-                {/* Call Transcription Section */}
-                <div>
-                  <h3 className="text-base font-semibold text-gray-900 mb-3 flex items-center gap-2">
-                    <MessageSquare className="h-4 w-4 text-orange-600" />
-                    Full Transcription
-                  </h3>
-                  {conversationData?.transcript && Array.isArray(conversationData.transcript) && conversationData.transcript.length > 0 ? (
-                    <div className="space-y-3 max-h-[500px] overflow-y-auto bg-white border border-gray-200 rounded-lg p-4">
-                      {conversationData.transcript.map((message: any, index: number) => (
-                        <div key={index} className={`flex ${message.role === 'agent' ? 'justify-start' : 'justify-end'}`}>
-                          <div className={`max-w-[85%] ${message.role === 'agent' ? 'bg-orange-50 border border-orange-200' : 'bg-blue-50 border border-blue-200'} rounded-lg p-3 shadow-sm`}>
-                            <div className="flex items-center gap-2 mb-1">
-                              <div className={`w-2 h-2 rounded-full ${message.role === 'agent' ? 'bg-orange-500' : 'bg-blue-500'}`} />
-                              <p className="text-xs font-semibold text-gray-700">
-                                {message.role === 'agent' ? 'Mashreq AI Agent' : 'Customer'}
-                              </p>
-                              {message.time_in_call_secs !== undefined && (
-                                <p className="text-xs text-gray-400 ml-auto">
-                                  {Math.floor(message.time_in_call_secs / 60)}:{String(Math.floor(message.time_in_call_secs % 60)).padStart(2, '0')}
-                                </p>
-                              )}
-                            </div>
-                            <p className="text-sm text-gray-800 leading-relaxed whitespace-pre-wrap">
-                              {message.message || message.text}
-                            </p>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <div className="bg-gray-50 border border-gray-200 rounded-lg p-8 text-center">
-                      <div className="animate-pulse">
-                        <MessageSquare className="h-12 w-12 text-gray-300 mx-auto mb-3" />
-                        <p className="text-sm text-gray-500">
-                          {conversationData?.status === 'ongoing' || conversationData?.status === 'in_progress'
-                            ? 'Call in progress... Transcription will appear here.'
-                            : 'Fetching transcription...'}
-                        </p>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
-          </CardContent>
-        </Card>
-
-        {/* Previous implementation for backwards compatibility */}
-        {conversationId && false && (
+        {/* Conversation Details Section */}
+        {conversationId && conversationData && (
           <Card className="border-2 border-orange-100 shadow-lg">
             <CardHeader className="border-b border-orange-100 bg-gradient-to-r from-orange-50 to-white">
               <div className="flex items-center justify-between">
                 <CardTitle className="text-xl font-bold text-gray-900">
                   Call Analytics & Insights
                 </CardTitle>
-                {conversationData?.analysis?.call_successful !== undefined && (
+                {conversationData.analysis?.call_successful !== undefined && (
                   <Badge variant={conversationData.analysis.call_successful === 'success' ? 'default' : 'destructive'} className={`text-sm ${conversationData.analysis.call_successful === 'success' ? 'bg-green-100 text-green-800 hover:bg-green-100' : ''}`}>
                     {conversationData.analysis.call_successful === 'success' ? (
                       <><CheckCircle2 className="h-4 w-4 mr-1" /> Successful</>
@@ -527,7 +351,7 @@ export default function LeadsPage() {
                         <div>
                           <p className="text-xs text-gray-500 mb-1">Date</p>
                           <p className="text-sm font-medium text-gray-900">
-                            {conversationData?.metadata?.start_time_unix_secs 
+                            {conversationData.metadata?.start_time_unix_secs 
                               ? new Date(conversationData.metadata.start_time_unix_secs * 1000).toLocaleString()
                               : 'N/A'}
                           </p>
@@ -539,7 +363,7 @@ export default function LeadsPage() {
                           <div className="flex items-center gap-1">
                             <Clock className="h-4 w-4 text-gray-400" />
                             <p className="text-sm font-medium text-gray-900">
-                              {conversationData?.metadata?.duration_secs 
+                              {conversationData.metadata?.duration_secs 
                                 ? `${Math.floor(conversationData.metadata.duration_secs / 60)}:${String(conversationData.metadata.duration_secs % 60).padStart(2, '0')}`
                                 : 'N/A'}
                             </p>
@@ -547,7 +371,7 @@ export default function LeadsPage() {
                         </div>
 
                         {/* Credits */}
-                        {conversationData?.cost !== undefined && (
+                        {conversationData.cost !== undefined && (
                           <div>
                             <p className="text-xs text-gray-500 mb-1">Credits (call)</p>
                             <div className="flex items-center gap-1">
@@ -565,7 +389,7 @@ export default function LeadsPage() {
 
                 {/* Transcription Tab */}
                 <TabsContent value="transcription" className="p-6">
-                  {conversationData?.transcript && Array.isArray(conversationData.transcript) && conversationData.transcript.length > 0 ? (
+                  {conversationData.transcript && Array.isArray(conversationData.transcript) && conversationData.transcript.length > 0 ? (
                     <div className="space-y-4 max-h-[600px] overflow-y-auto">
                       {conversationData.transcript.map((message: any, index: number) => (
                         <div key={index} className={`flex ${message.role === 'agent' ? 'justify-start' : 'justify-end'}`}>
@@ -593,203 +417,11 @@ export default function LeadsPage() {
                       <div className="animate-pulse">
                         <MessageSquare className="h-12 w-12 text-gray-300 mx-auto mb-3" />
                         <p className="text-sm text-gray-500">
-                          {conversationData?.status === 'ongoing' || conversationData?.status === 'in_progress'
+                          {conversationData.status === 'ongoing' || conversationData.status === 'in_progress'
                             ? 'Call in progress...'
                             : 'Loading transcription...'}
                         </p>
                       </div>
-                    </div>
-                  )}
-                </TabsContent>
-              </Tabs>
-            </CardContent>
-          </Card>
-        )}
-
-        {/* Call History Section */}
-        {callHistory.length > 0 && (
-          <Card className="border-2 border-gray-200 shadow-sm">
-            <CardHeader className="border-b border-gray-200 bg-gradient-to-r from-gray-50 to-white">
-              <div className="flex items-center gap-2">
-                <History className="h-5 w-5 text-orange-600" />
-                <CardTitle className="text-lg font-bold text-gray-900">Call History</CardTitle>
-              </div>
-            </CardHeader>
-            <CardContent className="p-6">
-              <div className="space-y-3">
-                {callHistory.map((call, index) => (
-                  <div 
-                    key={call.conversationId}
-                    className="border border-gray-200 rounded-lg p-4 hover:border-orange-300 hover:bg-orange-50/30 transition-all cursor-pointer"
-                    onClick={() => setViewingHistoryId(call.conversationId)}
-                    data-testid={`history-call-${index}`}
-                  >
-                    <div className="flex items-center justify-between mb-2">
-                      <div className="flex items-center gap-2">
-                        <Phone className="h-4 w-4 text-orange-600" />
-                        <p className="text-sm font-semibold text-gray-900">{call.phoneNumber}</p>
-                        {call.contactName && (
-                          <span className="text-xs text-gray-500">({call.contactName})</span>
-                        )}
-                      </div>
-                      <p className="text-xs text-gray-400">
-                        {new Date(call.timestamp).toLocaleDateString()} {new Date(call.timestamp).toLocaleTimeString()}
-                      </p>
-                    </div>
-                    {call.summary && (
-                      <p className="text-sm text-gray-600 line-clamp-2">{call.summary}</p>
-                    )}
-                    <p className="text-xs text-orange-600 mt-2">Click to view transcript →</p>
-                  </div>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
-        )}
-
-        {/* Viewing History Conversation */}
-        {viewingHistoryId && historyConversationData && (
-          <Card className="border-2 border-blue-100 shadow-lg">
-            <CardHeader className="border-b border-blue-100 bg-gradient-to-r from-blue-50 to-white">
-              <div className="flex items-center justify-between">
-                <CardTitle className="text-xl font-bold text-gray-900">
-                  Historical Call Details
-                </CardTitle>
-                <Button 
-                  variant="outline" 
-                  size="sm"
-                  onClick={() => setViewingHistoryId(null)}
-                  data-testid="button-close-history"
-                >
-                  Close
-                </Button>
-              </div>
-            </CardHeader>
-            <CardContent className="p-0">
-              <Tabs defaultValue="overview" className="w-full">
-                <TabsList className="w-full justify-start border-b rounded-none bg-blue-50/50 p-0">
-                  <TabsTrigger value="overview" className="rounded-none border-b-2 border-transparent data-[state=active]:border-blue-500 data-[state=active]:bg-transparent data-[state=active]:text-blue-600 font-semibold" data-testid="tab-history-overview">
-                    Overview
-                  </TabsTrigger>
-                  <TabsTrigger value="transcription" className="rounded-none border-b-2 border-transparent data-[state=active]:border-blue-500 data-[state=active]:bg-transparent data-[state=active]:text-blue-600 font-semibold" data-testid="tab-history-transcription">
-                    Transcription
-                  </TabsTrigger>
-                </TabsList>
-
-                {/* Overview Tab */}
-                <TabsContent value="overview" className="p-6 space-y-6">
-                  <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                    {/* Main Content */}
-                    <div className="lg:col-span-2 space-y-4">
-                      {/* Summary Section */}
-                      {historyConversationData.analysis?.transcript_summary && (
-                        <div>
-                          <h3 className="text-sm font-semibold text-gray-700 mb-3">Call Summary</h3>
-                          <div className="bg-gradient-to-br from-blue-50 to-blue-100/30 border border-blue-200 rounded-lg p-4">
-                            <p className="text-sm text-gray-800 leading-relaxed">
-                              {historyConversationData.analysis.transcript_summary}
-                            </p>
-                          </div>
-                        </div>
-                      )}
-
-                      {/* Call Status */}
-                      <div>
-                        <h3 className="text-sm font-semibold text-gray-700 mb-3">Outcome Status</h3>
-                        <div className="flex items-center gap-2">
-                          {historyConversationData.analysis?.call_successful === 'success' ? (
-                            <Badge variant="default" className="bg-green-100 text-green-800 hover:bg-green-100 border border-green-200">
-                              <CheckCircle2 className="h-3 w-3 mr-1" />
-                              Successful Engagement
-                            </Badge>
-                          ) : historyConversationData.analysis?.call_successful ? (
-                            <Badge variant="destructive">
-                              <XCircle className="h-3 w-3 mr-1" />
-                              Unsuccessful
-                            </Badge>
-                          ) : (
-                            <Badge variant="secondary">
-                              No Status Available
-                            </Badge>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Metadata Sidebar */}
-                    <div className="bg-gradient-to-br from-blue-50 to-blue-100/20 border border-blue-200 rounded-lg p-4 space-y-4 h-fit">
-                      <h3 className="text-sm font-semibold text-blue-900">Call Metadata</h3>
-                      
-                      <div className="space-y-3">
-                        {/* Date */}
-                        <div>
-                          <p className="text-xs text-gray-500 mb-1">Date</p>
-                          <p className="text-sm font-medium text-gray-900">
-                            {historyConversationData.metadata?.start_time_unix_secs 
-                              ? new Date(historyConversationData.metadata.start_time_unix_secs * 1000).toLocaleString()
-                              : 'N/A'}
-                          </p>
-                        </div>
-
-                        {/* Duration */}
-                        <div>
-                          <p className="text-xs text-gray-500 mb-1">Connection duration</p>
-                          <div className="flex items-center gap-1">
-                            <Clock className="h-4 w-4 text-gray-400" />
-                            <p className="text-sm font-medium text-gray-900">
-                              {historyConversationData.metadata?.duration_secs 
-                                ? `${Math.floor(historyConversationData.metadata.duration_secs / 60)}:${String(historyConversationData.metadata.duration_secs % 60).padStart(2, '0')}`
-                                : 'N/A'}
-                            </p>
-                          </div>
-                        </div>
-
-                        {/* Credits */}
-                        {historyConversationData.cost !== undefined && (
-                          <div>
-                            <p className="text-xs text-gray-500 mb-1">Credits (call)</p>
-                            <div className="flex items-center gap-1">
-                              <DollarSign className="h-4 w-4 text-gray-400" />
-                              <p className="text-sm font-medium text-gray-900">
-                                {historyConversationData.cost}
-                              </p>
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                </TabsContent>
-
-                {/* Transcription Tab */}
-                <TabsContent value="transcription" className="p-6">
-                  {historyConversationData.transcript && Array.isArray(historyConversationData.transcript) && historyConversationData.transcript.length > 0 ? (
-                    <div className="space-y-4 max-h-[600px] overflow-y-auto">
-                      {historyConversationData.transcript.map((message: any, index: number) => (
-                        <div key={index} className={`flex ${message.role === 'agent' ? 'justify-start' : 'justify-end'}`}>
-                          <div className={`max-w-[80%] ${message.role === 'agent' ? 'bg-white border border-blue-200' : 'bg-gradient-to-br from-blue-50 to-blue-100/50 border border-blue-300'} rounded-lg p-4 shadow-sm`}>
-                            <div className="flex items-center gap-2 mb-2">
-                              <div className={`w-2 h-2 rounded-full ${message.role === 'agent' ? 'bg-blue-500' : 'bg-green-500'}`} />
-                              <p className="text-xs font-semibold text-gray-700">
-                                {message.role === 'agent' ? 'Mashreq AI Agent' : 'Customer'}
-                              </p>
-                            </div>
-                            <p className="text-sm text-gray-800 leading-relaxed whitespace-pre-wrap">
-                              {message.message || message.text}
-                            </p>
-                            {message.time_in_call_secs !== undefined && (
-                              <p className="text-xs text-gray-400 mt-2">
-                                {Math.floor(message.time_in_call_secs / 60)}:{String(Math.floor(message.time_in_call_secs % 60)).padStart(2, '0')}
-                              </p>
-                            )}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <div className="text-center py-12">
-                      <MessageSquare className="h-12 w-12 text-gray-300 mx-auto mb-3" />
-                      <p className="text-sm text-gray-500">No transcript available</p>
                     </div>
                   )}
                 </TabsContent>

@@ -1181,17 +1181,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const conversationData = await response.json();
-      
-      // Debug logging
-      console.log(`📊 ElevenLabs conversation data for ${conversationId}:`, JSON.stringify({
-        status: conversationData.status,
-        hasTranscript: !!conversationData.transcript,
-        transcriptLength: conversationData.transcript?.length || 0,
-        hasAnalysis: !!conversationData.analysis,
-        hasSummary: !!conversationData.analysis?.transcript_summary,
-        fullData: conversationData
-      }, null, 2));
-      
       res.json(conversationData);
     } catch (error) {
       console.error('Get conversation details error:', error);
