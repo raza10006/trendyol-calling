@@ -142,14 +142,20 @@ export default function LeadsPage() {
                   <p className="text-white/90 text-sm mb-1">Want to build one for your company?</p>
                   <p className="text-white font-semibold">Book a demo with our team</p>
                 </div>
-                <Button 
-                  className="bg-white text-slate-900 hover:bg-slate-100 font-medium rounded-xl px-5"
-                  data-testid="button-book-demo"
+                <a 
+                  href="https://calendly.com/raza-ai-next/30min"
+                  target="_blank"
+                  rel="noopener noreferrer"
                 >
-                  <Calendar className="h-4 w-4 mr-2" />
-                  Book a Demo
-                  <ArrowRight className="h-4 w-4 ml-2" />
-                </Button>
+                  <Button 
+                    className="bg-white text-slate-900 hover:bg-slate-100 font-medium rounded-xl px-5"
+                    data-testid="button-book-demo"
+                  >
+                    <Calendar className="h-4 w-4 mr-2" />
+                    Book a Demo
+                    <ArrowRight className="h-4 w-4 ml-2" />
+                  </Button>
+                </a>
               </div>
             </div>
 
