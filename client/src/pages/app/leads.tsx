@@ -87,18 +87,8 @@ export default function LeadsPage() {
     <div className="min-h-screen bg-white">
       {/* Header */}
       <header className="border-b border-gray-200">
-        <div className="px-8 py-4 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <img src={aiNextLogo} alt="AI NEXT" className="h-20" />
-            <div className="border-l border-gray-300 pl-3">
-              <h1 className="text-sm font-semibold text-gray-900">Outbound Calling</h1>
-              <p className="text-xs text-gray-500">AI-POWERED SUPPORT</p>
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
-            <CircleDot className="h-3 w-3 text-green-500" />
-            <span className="text-sm text-gray-600">Ready</span>
-          </div>
+        <div className="px-8 py-4 flex items-center justify-center">
+          <img src={aiNextLogo} alt="AI NEXT" className="h-20" />
         </div>
       </header>
 
