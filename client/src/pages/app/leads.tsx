@@ -9,7 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import { api } from '@/lib/api';
 import { Phone, MessageSquare, FileText, Clock, DollarSign, CheckCircle2, XCircle, TrendingUp, Users, Shield, Zap, CircleDot } from 'lucide-react';
-import mashreqLogo from '@assets/image_1763679997712.png';
+import aiNextLogo from '@assets/image_1765292448041.png';
 
 export default function LeadsPage() {
   const [phoneNumber, setPhoneNumber] = useState('');
@@ -89,7 +89,7 @@ export default function LeadsPage() {
       <header className="border-b border-gray-200">
         <div className="px-8 py-4 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <img src={mashreqLogo} alt="Mashreq Bank" className="h-20" />
+            <img src={aiNextLogo} alt="AI NEXT" className="h-20" />
             <div className="border-l border-gray-300 pl-3">
               <h1 className="text-sm font-semibold text-gray-900">Outbound Calling</h1>
               <p className="text-xs text-gray-500">AI-POWERED SUPPORT</p>
@@ -188,7 +188,7 @@ export default function LeadsPage() {
                 <Input
                   id="phone-input"
                   type="tel"
-                  placeholder="+971 50 123 4567"
+                  placeholder="+90 532 123 4567"
                   value={phoneNumber}
                   onChange={(e) => setPhoneNumber(e.target.value)}
                   className="h-14 text-lg border-orange-200 focus:border-orange-500 focus:ring-orange-500"
@@ -196,7 +196,7 @@ export default function LeadsPage() {
                   disabled={instantCallMutation.isPending}
                 />
                 <p className="text-xs text-gray-500 mt-1">
-                  Enter UAE number with country code (+971) or international format
+                  Enter a number with country code (+90) or international format
                 </p>
               </div>
 
@@ -207,7 +207,7 @@ export default function LeadsPage() {
                 <Input
                   id="name-input"
                   type="text"
-                  placeholder="Ahmed Al Maktoum"
+                  placeholder="Mert Yilmaz"
                   value={contactName}
                   onChange={(e) => setContactName(e.target.value)}
                   className="h-12 border-orange-200 focus:border-orange-500 focus:ring-orange-500"
@@ -222,7 +222,7 @@ export default function LeadsPage() {
                 </label>
                 <Textarea
                   id="ai-instructions"
-                  placeholder="Example: Promote Mashreq Platinum Plus Credit Card with 10X rewards..."
+                  placeholder="Example: Promote Platinm Credit Card with 10x rewards.."
                   value={aiInstructions}
                   onChange={(e) => setAiInstructions(e.target.value)}
                   className="h-24 resize-none border-orange-200 focus:border-orange-500 focus:ring-orange-500"
@@ -397,7 +397,7 @@ export default function LeadsPage() {
                             <div className="flex items-center gap-2 mb-2">
                               <div className={`w-2 h-2 rounded-full ${message.role === 'agent' ? 'bg-orange-500' : 'bg-blue-500'}`} />
                               <p className="text-xs font-semibold text-gray-700">
-                                {message.role === 'agent' ? 'Mashreq AI Agent' : 'Customer'}
+                                {message.role === 'agent' ? 'AI NEXT Agent' : 'Customer'}
                               </p>
                             </div>
                             <p className="text-sm text-gray-800 leading-relaxed whitespace-pre-wrap">
