@@ -46,13 +46,18 @@ localPort = 33023
 externalPort = 3001
 
 [[ports]]
-localPort = 33779
-externalPort = 3003
-
-[[ports]]
 localPort = 42591
 externalPort = 3002
 
 [[ports]]
 localPort = 42823
 externalPort = 3000
+
+[[ports]]
+localPort = 44893
+externalPort = 3003
+
+[userenv]
+
+[userenv.shared]
+ELEVENLABS_AGENT_ID = "agent_6401k9fqk6gfebnbcmgmkvqv400p"
