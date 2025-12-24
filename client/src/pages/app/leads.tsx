@@ -6,16 +6,53 @@ import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Badge } from '@/components/ui/badge';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { ScrollArea } from '@/components/ui/scroll-area';
 import { useToast } from '@/hooks/use-toast';
 import { api } from '@/lib/api';
-import { Phone, MessageSquare, FileText, Clock, DollarSign, CheckCircle2, XCircle, TrendingUp, Users, Shield, Zap, CircleDot, ArrowRight, Calendar } from 'lucide-react';
+import { Phone, MessageSquare, FileText, Clock, DollarSign, CheckCircle2, XCircle, TrendingUp, Users, Shield, Zap, CircleDot, ArrowRight, Calendar, Play, ChevronRight } from 'lucide-react';
 import aiNextLogo from '@assets/image_1765292448041.png';
+
+interface Conversation {
+  conversation_id: string;
+  agent_id: string;
+  status: string;
+  start_time_unix_secs: number;
+  call_duration_secs?: number;
+  message_count?: number;
+  analysis?: {
+    transcript_summary?: string;
+    call_successful?: string;
+  };
+}
+
+interface ConversationDetail {
+  conversation_id: string;
+  status: string;
+  transcript?: Array<{
+    role: string;
+    message?: string;
+    text?: string;
+    time_in_call_secs?: number;
+  }>;
+  analysis?: {
+    transcript_summary?: string;
+    call_successful?: string;
+  };
+  metadata?: {
+    start_time_unix_secs?: number;
+    duration_secs?: number;
+  };
+  cost?: number;
+}
 
 export default function LeadsPage() {
   const [phoneNumber, setPhoneNumber] = useState('');
   const [contactName, setContactName] = useState('');
   const [aiInstructions, setAiInstructions] = useState('');
   const [conversationId, setConversationId] = useState<string | null>(null);
+  const [selectedConversationId, setSelectedConversationId] = useState<string | null>(null);
+  const [isDetailOpen, setIsDetailOpen] = useState(false);
   const { toast } = useToast();
 
   // Instant call mutation
@@ -46,7 +83,7 @@ export default function LeadsPage() {
     }
   });
 
-  // Fetch conversation details
+  // Fetch conversation details for current call
   const { data: conversationData, refetch: refetchConversation } = useQuery({
     queryKey: ['/api/calls/conversation', conversationId],
     queryFn: async () => {
@@ -58,7 +95,6 @@ export default function LeadsPage() {
     },
     enabled: !!conversationId,
     refetchInterval: (query) => {
-      // Keep polling every 5 seconds until we have the transcript summary
       const data = query.state.data as any;
       if (!data?.analysis?.transcript_summary) {
         return 5000;
@@ -66,6 +102,56 @@ export default function LeadsPage() {
       return false;
     },
   }) as { data: any; refetch: any };
+
+  // Fetch all conversations list from ElevenLabs
+  const { data: conversationsListData, isLoading: isLoadingConversations, refetch: refetchConversations } = useQuery<{ conversations: Conversation[] }>({
+    queryKey: ['/api/calls/conversations'],
+    queryFn: async () => {
+      const response = await fetch('/api/calls/conversations?page_size=20');
+      if (!response.ok) {
+        throw new Error('Failed to fetch conversations');
+      }
+      return response.json();
+    },
+    refetchInterval: 10000,
+  });
+
+  // Fetch selected conversation detail for modal
+  const { data: selectedConversationData, isLoading: isLoadingDetail } = useQuery<ConversationDetail>({
+    queryKey: ['/api/calls/conversation', selectedConversationId],
+    queryFn: async () => {
+      const response = await fetch(`/api/calls/conversation/${selectedConversationId}`);
+      if (!response.ok) {
+        throw new Error('Failed to fetch conversation details');
+      }
+      return response.json();
+    },
+    enabled: !!selectedConversationId && isDetailOpen,
+  });
+
+  const formatDuration = (seconds?: number) => {
+    if (!seconds) return '--:--';
+    const mins = Math.floor(seconds / 60);
+    const secs = Math.floor(seconds % 60);
+    return `${mins}:${secs.toString().padStart(2, '0')}`;
+  };
+
+  const formatDate = (unixSecs?: number) => {
+    if (!unixSecs) return 'N/A';
+    const date = new Date(unixSecs * 1000);
+    return date.toLocaleDateString('en-US', { 
+      month: 'short', 
+      day: 'numeric', 
+      year: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit'
+    });
+  };
+
+  const openConversationDetail = (convId: string) => {
+    setSelectedConversationId(convId);
+    setIsDetailOpen(true);
+  };
 
   const handleInstantCall = (e: React.FormEvent) => {
     e.preventDefault();
@@ -277,6 +363,254 @@ export default function LeadsPage() {
             </form>
           </CardContent>
         </Card>
+
+        {/* Call Transcription Section */}
+        <Card className="border border-gray-200 shadow-lg shadow-gray-200/50 rounded-2xl overflow-hidden bg-white">
+          <CardHeader className="border-b border-gray-100 bg-white pb-4">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 bg-gradient-to-br from-teal-500 to-teal-600 rounded-xl flex items-center justify-center shadow-md shadow-teal-200">
+                <MessageSquare className="h-5 w-5 text-white" />
+              </div>
+              <div>
+                <CardTitle className="text-xl font-semibold text-gray-900 tracking-tight">
+                  Call Transcription
+                </CardTitle>
+                <p className="text-sm text-gray-500">Recent conversation history from your AI agent</p>
+              </div>
+            </div>
+          </CardHeader>
+          <CardContent className="p-0">
+            {isLoadingConversations ? (
+              <div className="p-8 text-center">
+                <div className="animate-pulse">
+                  <MessageSquare className="h-12 w-12 text-gray-300 mx-auto mb-3" />
+                  <p className="text-sm text-gray-400">Loading conversations...</p>
+                </div>
+              </div>
+            ) : conversationsListData?.conversations && conversationsListData.conversations.length > 0 ? (
+              <div className="divide-y divide-gray-100">
+                {/* Table Header */}
+                <div className="grid grid-cols-12 gap-2 px-4 py-3 bg-gray-50 text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  <div className="col-span-4">Date</div>
+                  <div className="col-span-3">Duration</div>
+                  <div className="col-span-2 text-center">Messages</div>
+                  <div className="col-span-3 text-right">Status</div>
+                </div>
+                
+                {/* Conversation Rows */}
+                {conversationsListData.conversations.map((conv: Conversation) => (
+                  <div
+                    key={conv.conversation_id}
+                    onClick={() => openConversationDetail(conv.conversation_id)}
+                    className="grid grid-cols-12 gap-2 px-4 py-4 hover:bg-teal-50/50 cursor-pointer transition-colors items-center group"
+                    data-testid={`conversation-row-${conv.conversation_id}`}
+                  >
+                    <div className="col-span-4">
+                      <p className="text-sm font-medium text-teal-600 group-hover:text-teal-700">
+                        {formatDate(conv.start_time_unix_secs)}
+                      </p>
+                    </div>
+                    <div className="col-span-3">
+                      <div className="flex items-center gap-1.5 text-sm text-gray-600">
+                        <Clock className="h-3.5 w-3.5 text-gray-400" />
+                        {formatDuration(conv.call_duration_secs)}
+                      </div>
+                    </div>
+                    <div className="col-span-2 text-center">
+                      <span className="text-sm font-medium text-teal-600">
+                        {conv.message_count || '--'}
+                      </span>
+                    </div>
+                    <div className="col-span-3 flex items-center justify-end gap-2">
+                      <Badge 
+                        variant="default" 
+                        className={`text-xs rounded-md ${
+                          conv.status === 'done' 
+                            ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-50 border border-emerald-200' 
+                            : conv.status === 'processing'
+                            ? 'bg-amber-50 text-amber-700 hover:bg-amber-50 border border-amber-200'
+                            : 'bg-gray-50 text-gray-600 hover:bg-gray-50 border border-gray-200'
+                        }`}
+                      >
+                        {conv.status === 'done' ? 'Successful' : conv.status}
+                      </Badge>
+                      <ChevronRight className="h-4 w-4 text-gray-400 group-hover:text-teal-500 transition-colors" />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="p-8 text-center">
+                <MessageSquare className="h-12 w-12 text-gray-300 mx-auto mb-3" />
+                <p className="text-sm text-gray-500">No conversations yet</p>
+                <p className="text-xs text-gray-400 mt-1">Make a call to see transcriptions here</p>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Conversation Detail Modal */}
+        <Dialog open={isDetailOpen} onOpenChange={setIsDetailOpen}>
+          <DialogContent className="max-w-4xl max-h-[90vh] p-0 overflow-hidden">
+            <DialogHeader className="p-6 pb-4 border-b border-gray-100">
+              <div className="flex items-center justify-between">
+                <DialogTitle className="text-xl font-semibold text-gray-900">
+                  Conversation Details
+                </DialogTitle>
+                {selectedConversationData?.analysis?.call_successful && (
+                  <Badge 
+                    variant="default" 
+                    className={`text-sm rounded-lg ${
+                      selectedConversationData.analysis.call_successful === 'success' 
+                        ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-50 border border-emerald-200' 
+                        : 'bg-red-50 text-red-700 hover:bg-red-50 border border-red-200'
+                    }`}
+                  >
+                    {selectedConversationData.analysis.call_successful === 'success' ? (
+                      <><CheckCircle2 className="h-4 w-4 mr-1" /> Successful</>
+                    ) : (
+                      <><XCircle className="h-4 w-4 mr-1" /> Failed</>
+                    )}
+                  </Badge>
+                )}
+              </div>
+            </DialogHeader>
+            
+            {isLoadingDetail ? (
+              <div className="p-8 text-center">
+                <div className="animate-pulse">
+                  <FileText className="h-12 w-12 text-gray-300 mx-auto mb-3" />
+                  <p className="text-sm text-gray-400">Loading conversation...</p>
+                </div>
+              </div>
+            ) : selectedConversationData ? (
+              <div className="flex flex-col lg:flex-row h-[70vh]">
+                {/* Main Content */}
+                <div className="flex-1 overflow-hidden flex flex-col">
+                  <Tabs defaultValue="overview" className="flex-1 flex flex-col">
+                    <TabsList className="w-full justify-start border-b rounded-none bg-gray-50/50 px-6">
+                      <TabsTrigger value="overview" className="rounded-none border-b-2 border-transparent data-[state=active]:border-teal-500 data-[state=active]:bg-transparent data-[state=active]:text-teal-600 font-medium">
+                        Overview
+                      </TabsTrigger>
+                      <TabsTrigger value="transcription" className="rounded-none border-b-2 border-transparent data-[state=active]:border-teal-500 data-[state=active]:bg-transparent data-[state=active]:text-teal-600 font-medium">
+                        Transcription
+                      </TabsTrigger>
+                    </TabsList>
+
+                    <TabsContent value="overview" className="flex-1 p-6 overflow-auto">
+                      <div className="space-y-6">
+                        {/* Summary */}
+                        <div>
+                          <h3 className="text-sm font-medium text-gray-700 mb-3">Summary</h3>
+                          <div className="bg-teal-50/50 border border-teal-100 rounded-xl p-4">
+                            <p className="text-sm text-gray-700 leading-relaxed">
+                              {selectedConversationData.analysis?.transcript_summary || 'No summary available yet.'}
+                            </p>
+                          </div>
+                        </div>
+
+                        {/* Call Status */}
+                        <div>
+                          <h3 className="text-sm font-medium text-gray-700 mb-3">Call status</h3>
+                          <div className="flex items-center gap-2">
+                            <Badge 
+                              variant="default" 
+                              className={`rounded-lg ${
+                                selectedConversationData.status === 'done' 
+                                  ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-50 border border-emerald-200' 
+                                  : 'bg-gray-50 text-gray-600 hover:bg-gray-50 border border-gray-200'
+                              }`}
+                            >
+                              {selectedConversationData.status === 'done' ? 'Successful' : selectedConversationData.status}
+                            </Badge>
+                          </div>
+                        </div>
+
+                        {/* How the call ended */}
+                        <div>
+                          <h3 className="text-sm font-medium text-gray-700 mb-3">How the call ended</h3>
+                          <p className="text-sm text-gray-600">
+                            {selectedConversationData.status === 'done' ? 'Call completed' : selectedConversationData.status}
+                          </p>
+                        </div>
+                      </div>
+                    </TabsContent>
+
+                    <TabsContent value="transcription" className="flex-1 overflow-hidden p-0">
+                      <ScrollArea className="h-full">
+                        <div className="p-6 space-y-4">
+                          {selectedConversationData.transcript && selectedConversationData.transcript.length > 0 ? (
+                            selectedConversationData.transcript.map((msg, idx) => (
+                              <div key={idx} className={`flex ${msg.role === 'agent' ? 'justify-start' : 'justify-end'}`}>
+                                <div className={`max-w-[80%] ${msg.role === 'agent' ? 'bg-white border border-teal-100' : 'bg-teal-50 border border-teal-200'} rounded-xl p-4 shadow-sm`}>
+                                  <div className="flex items-center gap-2 mb-2">
+                                    <div className={`w-2 h-2 rounded-full ${msg.role === 'agent' ? 'bg-teal-500' : 'bg-emerald-500'}`} />
+                                    <p className="text-xs font-medium text-gray-600">
+                                      {msg.role === 'agent' ? 'AI Agent' : 'Customer'}
+                                    </p>
+                                  </div>
+                                  <p className="text-sm text-gray-700 leading-relaxed whitespace-pre-wrap">
+                                    {msg.message || msg.text}
+                                  </p>
+                                  {msg.time_in_call_secs !== undefined && (
+                                    <p className="text-xs text-gray-400 mt-2">
+                                      {formatDuration(msg.time_in_call_secs)}
+                                    </p>
+                                  )}
+                                </div>
+                              </div>
+                            ))
+                          ) : (
+                            <div className="text-center py-12">
+                              <MessageSquare className="h-12 w-12 text-gray-300 mx-auto mb-3" />
+                              <p className="text-sm text-gray-400">No transcription available</p>
+                            </div>
+                          )}
+                        </div>
+                      </ScrollArea>
+                    </TabsContent>
+                  </Tabs>
+                </div>
+
+                {/* Metadata Sidebar */}
+                <div className="w-full lg:w-64 bg-gray-50 border-t lg:border-t-0 lg:border-l border-gray-200 p-6 space-y-5">
+                  <h3 className="text-sm font-medium text-gray-700">Metadata</h3>
+                  
+                  <div className="space-y-4">
+                    <div>
+                      <p className="text-xs text-gray-400 mb-1">Date</p>
+                      <p className="text-sm font-medium text-gray-900">
+                        {formatDate(selectedConversationData.metadata?.start_time_unix_secs)}
+                      </p>
+                    </div>
+
+                    <div>
+                      <p className="text-xs text-gray-400 mb-1">Connection duration</p>
+                      <div className="flex items-center gap-1">
+                        <Clock className="h-4 w-4 text-gray-400" />
+                        <p className="text-sm font-medium text-gray-900">
+                          {formatDuration(selectedConversationData.metadata?.duration_secs)}
+                        </p>
+                      </div>
+                    </div>
+
+                    {selectedConversationData.cost !== undefined && (
+                      <div>
+                        <p className="text-xs text-gray-400 mb-1">Call cost</p>
+                        <div className="flex items-center gap-1">
+                          <DollarSign className="h-4 w-4 text-gray-400" />
+                          <p className="text-sm font-medium text-gray-900">
+                            {selectedConversationData.cost} credits
+                          </p>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            ) : null}
+          </DialogContent>
+        </Dialog>
 
         {/* Conversation Details Section */}
         {conversationId && conversationData && (

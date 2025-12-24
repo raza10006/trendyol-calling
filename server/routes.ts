@@ -1202,9 +1202,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const pageSize = parseInt(req.query.page_size as string) || 20;
 
-      // Fetch conversation list from ElevenLabs
+      // Fetch conversation list from ElevenLabs (using /list endpoint)
       const response = await fetch(
-        `https://api.elevenlabs.io/v1/convai/conversations?agent_id=${agentId}&page_size=${pageSize}`,
+        `https://api.elevenlabs.io/v1/convai/conversations/list?agent_id=${agentId}&page_size=${pageSize}`,
         {
           headers: {
             'xi-api-key': process.env.ELEVENLABS_API_KEY,
