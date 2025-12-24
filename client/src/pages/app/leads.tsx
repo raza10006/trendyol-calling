@@ -16,18 +16,19 @@ import aiNextLogo from '@assets/image_1765292448041.png';
 interface Conversation {
   conversation_id: string;
   agent_id: string;
+  agent_name?: string;
   status: string;
   start_time_unix_secs: number;
   call_duration_secs?: number;
   message_count?: number;
-  analysis?: {
-    transcript_summary?: string;
-    call_successful?: string;
-  };
+  call_successful?: string;
+  transcript_summary?: string;
+  call_summary_title?: string;
 }
 
 interface ConversationDetail {
   conversation_id: string;
+  agent_id: string;
   status: string;
   transcript?: Array<{
     role: string;
@@ -38,12 +39,12 @@ interface ConversationDetail {
   analysis?: {
     transcript_summary?: string;
     call_successful?: string;
+    data_collection_results?: Record<string, any>;
   };
   metadata?: {
     start_time_unix_secs?: number;
-    duration_secs?: number;
+    call_duration_secs?: number;
   };
-  cost?: number;
 }
 
 export default function LeadsPage() {
@@ -589,22 +590,10 @@ export default function LeadsPage() {
                       <div className="flex items-center gap-1">
                         <Clock className="h-4 w-4 text-gray-400" />
                         <p className="text-sm font-medium text-gray-900">
-                          {formatDuration(selectedConversationData.metadata?.duration_secs)}
+                          {formatDuration(selectedConversationData.metadata?.call_duration_secs)}
                         </p>
                       </div>
                     </div>
-
-                    {selectedConversationData.cost !== undefined && (
-                      <div>
-                        <p className="text-xs text-gray-400 mb-1">Call cost</p>
-                        <div className="flex items-center gap-1">
-                          <DollarSign className="h-4 w-4 text-gray-400" />
-                          <p className="text-sm font-medium text-gray-900">
-                            {selectedConversationData.cost} credits
-                          </p>
-                        </div>
-                      </div>
-                    )}
                   </div>
                 </div>
               </div>

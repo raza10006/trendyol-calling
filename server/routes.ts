@@ -1180,7 +1180,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
-      const conversationData = await response.json();
+      const rawData = await response.json();
+      
+      // Normalize the response to include metadata in a consistent format
+      const conversationData = {
+        ...rawData,
+        metadata: {
+          start_time_unix_secs: rawData.start_time_unix_secs,
+          call_duration_secs: rawData.call_duration_secs,
+        },
+        // Filter transcript to only include entries with actual messages
+        transcript: rawData.transcript?.filter((t: any) => t.message) || []
+      };
+      
       res.json(conversationData);
     } catch (error) {
       console.error('Get conversation details error:', error);
@@ -1196,25 +1208,43 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const agentId = process.env.ELEVENLABS_AGENT_ID;
-      if (!agentId) {
-        return res.status(500).json({ message: "ElevenLabs Agent ID not configured" });
-      }
-
       const pageSize = parseInt(req.query.page_size as string) || 20;
 
-      // Fetch conversation list from ElevenLabs (using /list endpoint)
-      const response = await fetch(
-        `https://api.elevenlabs.io/v1/convai/conversations/list?agent_id=${agentId}&page_size=${pageSize}`,
-        {
-          headers: {
-            'xi-api-key': process.env.ELEVENLABS_API_KEY,
-          },
-        }
-      );
+      // Build URL with optional agent_id filter
+      let url = `https://api.elevenlabs.io/v1/convai/conversations?page_size=${pageSize}`;
+      if (agentId) {
+        url += `&agent_id=${agentId}`;
+      }
+
+      // Fetch conversation list from ElevenLabs
+      const response = await fetch(url, {
+        headers: {
+          'xi-api-key': process.env.ELEVENLABS_API_KEY,
+        },
+      });
 
       if (!response.ok) {
         const errorText = await response.text();
         console.error(`ElevenLabs conversations list failed: HTTP ${response.status} - ${errorText}`);
+        
+        // If agent_id filter fails, try without it
+        if (response.status === 404 && agentId) {
+          console.log('Retrying without agent_id filter...');
+          const fallbackResponse = await fetch(
+            `https://api.elevenlabs.io/v1/convai/conversations?page_size=${pageSize}`,
+            {
+              headers: {
+                'xi-api-key': process.env.ELEVENLABS_API_KEY,
+              },
+            }
+          );
+          
+          if (fallbackResponse.ok) {
+            const fallbackData = await fallbackResponse.json();
+            return res.json(fallbackData);
+          }
+        }
+        
         return res.status(response.status).json({ 
           message: "Failed to fetch conversations",
           error: errorText 
