@@ -251,9 +251,9 @@ export default function LeadsPage() {
                 <div className="mx-auto w-16 h-16 bg-gradient-to-br from-orange-500 to-orange-600 rounded-2xl flex items-center justify-center mb-4 shadow-lg shadow-orange-200">
                   <Phone className="h-8 w-8 text-white" />
                 </div>
-                <h2 className="text-2xl font-semibold text-gray-900 mb-2 tracking-tight">Simulate Inbound Call</h2>
+                <h2 className="text-2xl font-semibold text-gray-900 mb-2 tracking-tight">Inbound Call</h2>
                 <p className="text-gray-500">
-                  Test the AI agent with a simulated customer call
+                  Test the AI customer service agent
                 </p>
               </div>
 
@@ -293,24 +293,6 @@ export default function LeadsPage() {
                 />
               </div>
 
-              <div>
-                <label htmlFor="ai-instructions" className="block text-sm font-medium text-gray-700 mb-2">
-                  Customer Query (Optional)
-                </label>
-                <Textarea
-                  id="ai-instructions"
-                  placeholder="Example: Where is my order #10000002?"
-                  value={aiInstructions}
-                  onChange={(e) => setAiInstructions(e.target.value)}
-                  className="h-24 resize-none border-gray-200 focus:border-orange-500 focus:ring-orange-500 rounded-xl bg-orange-50/50"
-                  data-testid="input-ai-instructions"
-                  disabled={instantCallMutation.isPending}
-                />
-                <p className="text-xs text-gray-400 mt-1.5">
-                  Describe the customer issue or query to simulate
-                </p>
-              </div>
-
               <Button
                 type="submit"
                 size="lg"
@@ -319,7 +301,7 @@ export default function LeadsPage() {
                 data-testid="button-start-call"
               >
                 <Phone className="h-5 w-5 mr-2" />
-                {instantCallMutation.isPending ? 'Initiating Call...' : 'Simulate Call'}
+                {instantCallMutation.isPending ? 'Initiating Call...' : 'Start Call'}
               </Button>
             </div>
 
