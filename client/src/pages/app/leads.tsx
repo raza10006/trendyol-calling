@@ -10,8 +10,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { useToast } from '@/hooks/use-toast';
 import { api } from '@/lib/api';
-import { Phone, MessageSquare, FileText, Clock, DollarSign, CheckCircle2, XCircle, TrendingUp, Users, Shield, Zap, CircleDot, ArrowRight, Calendar, Play, ChevronRight } from 'lucide-react';
-import aiNextLogo from '@assets/image_1765292448041.png';
+import { Phone, MessageSquare, FileText, Clock, DollarSign, CheckCircle2, XCircle, TrendingUp, Users, Shield, Zap, CircleDot, ArrowRight, Calendar, Play, ChevronRight, Package, RotateCcw, Truck } from 'lucide-react';
+import trendyolLogo from '@assets/image_1766566031790.png';
 
 interface Conversation {
   conversation_id: string;
@@ -175,7 +175,7 @@ export default function LeadsPage() {
       {/* Header */}
       <header className="border-b border-gray-100 bg-white">
         <div className="px-8 py-3 flex items-center justify-center">
-          <img src={aiNextLogo} alt="AI NEXT" className="h-12" />
+          <img src={trendyolLogo} alt="Trendyol" className="h-12" />
         </div>
       </header>
 
@@ -184,81 +184,57 @@ export default function LeadsPage() {
         {/* Left Panel - Branding & Features */}
         <div className="p-8 lg:p-12 bg-white border-r border-gray-100">
           <div className="max-w-xl">
-            {/* AI Call Center Badge */}
-            <div className="inline-flex items-center gap-2 bg-teal-50 border border-teal-100 rounded-full px-4 py-2 mb-8">
-              <Phone className="h-4 w-4 text-teal-600" />
-              <span className="text-sm font-medium text-teal-700">AI Call Center</span>
+            {/* Trendyol Contact Center Badge */}
+            <div className="inline-flex items-center gap-2 bg-orange-50 border border-orange-100 rounded-full px-4 py-2 mb-8">
+              <Phone className="h-4 w-4 text-orange-600" />
+              <span className="text-sm font-medium text-orange-700">Trendyol Contact Center</span>
             </div>
 
             {/* Main Heading */}
             <h1 className="text-4xl lg:text-5xl font-semibold text-gray-900 mb-10 leading-tight tracking-tight">
-              Your <span className="text-teal-600">AI Sales Caller</span> for<br />Upselling & Cross-Selling
+              Your <span className="text-orange-500">AI Contact Center</span> for<br />Customer Support
             </h1>
 
             {/* Feature Cards */}
             <div className="grid grid-cols-3 gap-4 mb-8">
               <div className="bg-white border border-gray-200 rounded-2xl p-5 shadow-sm hover:shadow-md transition-shadow">
-                <div className="bg-teal-50 rounded-xl w-10 h-10 flex items-center justify-center mb-3">
-                  <Phone className="h-5 w-5 text-teal-600" />
+                <div className="bg-orange-50 rounded-xl w-10 h-10 flex items-center justify-center mb-3">
+                  <Package className="h-5 w-5 text-orange-600" />
                 </div>
-                <h3 className="text-sm font-semibold text-gray-900 mb-1">High-Volume Calling</h3>
-                <p className="text-xs text-gray-500 leading-relaxed">Reach thousands of customers simultaneously with automated AI dialing.</p>
+                <h3 className="text-sm font-semibold text-gray-900 mb-1">Order Tracking</h3>
+                <p className="text-xs text-gray-500 leading-relaxed">Instantly check order status, shipping details, and delivery timelines for customers.</p>
               </div>
               
               <div className="bg-white border border-gray-200 rounded-2xl p-5 shadow-sm hover:shadow-md transition-shadow">
-                <div className="bg-teal-50 rounded-xl w-10 h-10 flex items-center justify-center mb-3">
-                  <TrendingUp className="h-5 w-5 text-teal-600" />
+                <div className="bg-orange-50 rounded-xl w-10 h-10 flex items-center justify-center mb-3">
+                  <RotateCcw className="h-5 w-5 text-orange-600" />
                 </div>
-                <h3 className="text-sm font-semibold text-gray-900 mb-1">Personalized Offers</h3>
-                <p className="text-xs text-gray-500 leading-relaxed">The AI tailors upselling & cross-selling recommendations for every customer.</p>
+                <h3 className="text-sm font-semibold text-gray-900 mb-1">Refunds & Cancellations</h3>
+                <p className="text-xs text-gray-500 leading-relaxed">Process refund requests and order cancellations with automated eligibility checks.</p>
               </div>
               
               <div className="bg-white border border-gray-200 rounded-2xl p-5 shadow-sm hover:shadow-md transition-shadow">
-                <div className="bg-teal-50 rounded-xl w-10 h-10 flex items-center justify-center mb-3">
-                  <FileText className="h-5 w-5 text-teal-600" />
+                <div className="bg-orange-50 rounded-xl w-10 h-10 flex items-center justify-center mb-3">
+                  <Truck className="h-5 w-5 text-orange-600" />
                 </div>
-                <h3 className="text-sm font-semibold text-gray-900 mb-1">Instant Insights</h3>
-                <p className="text-xs text-gray-500 leading-relaxed">Get real-time transcripts, summaries, and conversion indicators.</p>
-              </div>
-            </div>
-
-            {/* Book a Demo CTA */}
-            <div className="bg-gradient-to-r from-slate-900 to-slate-800 rounded-2xl p-6 mb-8">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-white/90 text-sm mb-1">Want to build one for your company?</p>
-                  <p className="text-white font-semibold">Book a demo with our team</p>
-                </div>
-                <a 
-                  href="https://calendly.com/raza-ai-next/30min"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  <Button 
-                    className="bg-white text-slate-900 hover:bg-slate-100 font-medium rounded-xl px-5"
-                    data-testid="button-book-demo"
-                  >
-                    <Calendar className="h-4 w-4 mr-2" />
-                    Book a Demo
-                    <ArrowRight className="h-4 w-4 ml-2" />
-                  </Button>
-                </a>
+                <h3 className="text-sm font-semibold text-gray-900 mb-1">Delivery Support</h3>
+                <p className="text-xs text-gray-500 leading-relaxed">Handle delivery issues, missing packages, and coordinate with carriers in real-time.</p>
               </div>
             </div>
 
             {/* Navigation Tabs */}
             <div className="flex flex-wrap gap-2">
-              <button className="px-4 py-2 text-sm font-medium text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-xl transition-all" data-testid="nav-outbound-calls">
-                Outbound Calls
+              <button className="px-4 py-2 text-sm font-medium text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-xl transition-all" data-testid="nav-order-tracking">
+                Order Tracking
               </button>
-              <button className="px-4 py-2 text-sm font-medium text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-xl transition-all" data-testid="nav-sales-offers">
-                Sales Offers
+              <button className="px-4 py-2 text-sm font-medium text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-xl transition-all" data-testid="nav-refunds">
+                Refunds
               </button>
               <button className="px-4 py-2 text-sm font-medium text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-xl transition-all" data-testid="nav-transcripts">
                 Transcripts
               </button>
-              <button className="px-4 py-2 text-sm font-medium text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-xl transition-all" data-testid="nav-campaign-analytics">
-                Campaign Analytics
+              <button className="px-4 py-2 text-sm font-medium text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-xl transition-all" data-testid="nav-support-analytics">
+                Support Analytics
               </button>
             </div>
           </div>
@@ -272,19 +248,19 @@ export default function LeadsPage() {
           <CardContent className="p-8">
             <form onSubmit={handleInstantCall} className="space-y-6">
               <div className="text-center mb-6">
-                <div className="mx-auto w-16 h-16 bg-gradient-to-br from-teal-500 to-teal-600 rounded-2xl flex items-center justify-center mb-4 shadow-lg shadow-teal-200">
+                <div className="mx-auto w-16 h-16 bg-gradient-to-br from-orange-500 to-orange-600 rounded-2xl flex items-center justify-center mb-4 shadow-lg shadow-orange-200">
                   <Phone className="h-8 w-8 text-white" />
                 </div>
-                <h2 className="text-2xl font-semibold text-gray-900 mb-2 tracking-tight">Initiate Customer Call</h2>
+                <h2 className="text-2xl font-semibold text-gray-900 mb-2 tracking-tight">Simulate Inbound Call</h2>
                 <p className="text-gray-500">
-                  Enter customer details to start an AI-powered outreach call
+                  Test the AI agent with a simulated customer call
                 </p>
               </div>
 
             <div className="space-y-4">
               <div>
                 <label htmlFor="phone-input" className="block text-sm font-medium text-gray-700 mb-2">
-                  Customer Phone Number *
+                  Phone Number to Call *
                 </label>
                 <Input
                   id="phone-input"
@@ -292,7 +268,7 @@ export default function LeadsPage() {
                   placeholder="+90 532 123 4567"
                   value={phoneNumber}
                   onChange={(e) => setPhoneNumber(e.target.value)}
-                  className="h-14 text-lg border-gray-200 focus:border-teal-500 focus:ring-teal-500 rounded-xl bg-gray-50/50"
+                  className="h-14 text-lg border-gray-200 focus:border-orange-500 focus:ring-orange-500 rounded-xl bg-orange-50/50"
                   data-testid="input-phone-number"
                   disabled={instantCallMutation.isPending}
                 />
@@ -311,7 +287,7 @@ export default function LeadsPage() {
                   placeholder="Mert Yilmaz"
                   value={contactName}
                   onChange={(e) => setContactName(e.target.value)}
-                  className="h-12 border-gray-200 focus:border-teal-500 focus:ring-teal-500 rounded-xl bg-gray-50/50"
+                  className="h-12 border-gray-200 focus:border-orange-500 focus:ring-orange-500 rounded-xl bg-orange-50/50"
                   data-testid="input-contact-name"
                   disabled={instantCallMutation.isPending}
                 />
@@ -319,45 +295,45 @@ export default function LeadsPage() {
 
               <div>
                 <label htmlFor="ai-instructions" className="block text-sm font-medium text-gray-700 mb-2">
-                  Campaign Instructions (Optional)
+                  Customer Query (Optional)
                 </label>
                 <Textarea
                   id="ai-instructions"
-                  placeholder="Example: Promote Platinm Credit Card with 10x rewards.."
+                  placeholder="Example: Where is my order #10000002?"
                   value={aiInstructions}
                   onChange={(e) => setAiInstructions(e.target.value)}
-                  className="h-24 resize-none border-gray-200 focus:border-teal-500 focus:ring-teal-500 rounded-xl bg-gray-50/50"
+                  className="h-24 resize-none border-gray-200 focus:border-orange-500 focus:ring-orange-500 rounded-xl bg-orange-50/50"
                   data-testid="input-ai-instructions"
                   disabled={instantCallMutation.isPending}
                 />
                 <p className="text-xs text-gray-400 mt-1.5">
-                  Specify the product/service to promote and key talking points
+                  Describe the customer issue or query to simulate
                 </p>
               </div>
 
               <Button
                 type="submit"
                 size="lg"
-                className="w-full h-14 text-lg font-medium bg-teal-600 hover:bg-teal-700 shadow-lg shadow-teal-200 hover:shadow-xl hover:shadow-teal-300 transition-all rounded-xl"
+                className="w-full h-14 text-lg font-medium bg-orange-500 hover:bg-orange-600 shadow-lg shadow-orange-200 hover:shadow-xl hover:shadow-orange-300 transition-all rounded-xl"
                 disabled={instantCallMutation.isPending || !phoneNumber.trim()}
                 data-testid="button-start-call"
               >
                 <Phone className="h-5 w-5 mr-2" />
-                {instantCallMutation.isPending ? 'Initiating Call...' : 'Start Customer Call'}
+                {instantCallMutation.isPending ? 'Initiating Call...' : 'Simulate Call'}
               </Button>
             </div>
 
-              <div className="bg-teal-50/50 border border-teal-100 rounded-xl p-5 mt-6">
+              <div className="bg-orange-50/50 border border-orange-100 rounded-xl p-5 mt-6">
                 <div className="text-sm text-gray-600 space-y-2">
-                  <p className="font-medium text-teal-700 flex items-center gap-2">
+                  <p className="font-medium text-orange-700 flex items-center gap-2">
                     <TrendingUp className="h-4 w-4" />
-                    Platform Benefits:
+                    AI Agent Capabilities:
                   </p>
                   <ul className="space-y-1.5 ml-6 text-gray-500">
-                    <li>• Instant AI-powered customer engagement</li>
-                    <li>• Personalized banking product recommendations</li>
-                    <li>• Real-time conversation analytics and insights</li>
-                    <li>• Automated upselling and cross-selling opportunities</li>
+                    <li>• Instant order tracking and status updates</li>
+                    <li>• Automated refund and cancellation processing</li>
+                    <li>• Real-time delivery issue resolution</li>
+                    <li>• 24/7 autonomous customer support</li>
                   </ul>
                 </div>
               </div>
@@ -369,14 +345,14 @@ export default function LeadsPage() {
         <Card className="border border-gray-200 shadow-lg shadow-gray-200/50 rounded-2xl overflow-hidden bg-white">
           <CardHeader className="border-b border-gray-100 bg-white pb-4">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 bg-gradient-to-br from-teal-500 to-teal-600 rounded-xl flex items-center justify-center shadow-md shadow-teal-200">
+              <div className="w-10 h-10 bg-gradient-to-br from-orange-500 to-orange-600 rounded-xl flex items-center justify-center shadow-md shadow-orange-200">
                 <MessageSquare className="h-5 w-5 text-white" />
               </div>
               <div>
                 <CardTitle className="text-xl font-semibold text-gray-900 tracking-tight">
                   Call Transcription
                 </CardTitle>
-                <p className="text-sm text-gray-500">Recent conversation history from your AI agent</p>
+                <p className="text-sm text-gray-500">Recent customer interactions handled by the AI</p>
               </div>
             </div>
           </CardHeader>
@@ -403,11 +379,11 @@ export default function LeadsPage() {
                   <div
                     key={conv.conversation_id}
                     onClick={() => openConversationDetail(conv.conversation_id)}
-                    className="grid grid-cols-12 gap-2 px-4 py-4 hover:bg-teal-50/50 cursor-pointer transition-colors items-center group"
+                    className="grid grid-cols-12 gap-2 px-4 py-4 hover:bg-orange-50/50 cursor-pointer transition-colors items-center group"
                     data-testid={`conversation-row-${conv.conversation_id}`}
                   >
                     <div className="col-span-4">
-                      <p className="text-sm font-medium text-teal-600 group-hover:text-teal-700">
+                      <p className="text-sm font-medium text-orange-600 group-hover:text-orange-700">
                         {formatDate(conv.start_time_unix_secs)}
                       </p>
                     </div>
@@ -418,7 +394,7 @@ export default function LeadsPage() {
                       </div>
                     </div>
                     <div className="col-span-2 text-center">
-                      <span className="text-sm font-medium text-teal-600">
+                      <span className="text-sm font-medium text-orange-600">
                         {conv.message_count || '--'}
                       </span>
                     </div>
@@ -427,7 +403,7 @@ export default function LeadsPage() {
                         variant="default" 
                         className={`text-xs rounded-md ${
                           conv.status === 'done' 
-                            ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-50 border border-emerald-200' 
+                            ? 'bg-orange-50 text-orange-700 hover:bg-orange-50 border border-orange-200' 
                             : conv.status === 'processing'
                             ? 'bg-amber-50 text-amber-700 hover:bg-amber-50 border border-amber-200'
                             : 'bg-gray-50 text-gray-600 hover:bg-gray-50 border border-gray-200'
@@ -435,7 +411,7 @@ export default function LeadsPage() {
                       >
                         {conv.status === 'done' ? 'Successful' : conv.status}
                       </Badge>
-                      <ChevronRight className="h-4 w-4 text-gray-400 group-hover:text-teal-500 transition-colors" />
+                      <ChevronRight className="h-4 w-4 text-gray-400 group-hover:text-orange-500 transition-colors" />
                     </div>
                   </div>
                 ))}
@@ -463,7 +439,7 @@ export default function LeadsPage() {
                     variant="default" 
                     className={`text-sm rounded-lg ${
                       selectedConversationData.analysis.call_successful === 'success' 
-                        ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-50 border border-emerald-200' 
+                        ? 'bg-orange-50 text-orange-700 hover:bg-orange-50 border border-orange-200' 
                         : 'bg-red-50 text-red-700 hover:bg-red-50 border border-red-200'
                     }`}
                   >
@@ -490,10 +466,10 @@ export default function LeadsPage() {
                 <div className="flex-1 overflow-hidden flex flex-col">
                   <Tabs defaultValue="overview" className="flex-1 flex flex-col">
                     <TabsList className="w-full justify-start border-b rounded-none bg-gray-50/50 px-6">
-                      <TabsTrigger value="overview" className="rounded-none border-b-2 border-transparent data-[state=active]:border-teal-500 data-[state=active]:bg-transparent data-[state=active]:text-teal-600 font-medium">
+                      <TabsTrigger value="overview" className="rounded-none border-b-2 border-transparent data-[state=active]:border-orange-500 data-[state=active]:bg-transparent data-[state=active]:text-orange-600 font-medium">
                         Overview
                       </TabsTrigger>
-                      <TabsTrigger value="transcription" className="rounded-none border-b-2 border-transparent data-[state=active]:border-teal-500 data-[state=active]:bg-transparent data-[state=active]:text-teal-600 font-medium">
+                      <TabsTrigger value="transcription" className="rounded-none border-b-2 border-transparent data-[state=active]:border-orange-500 data-[state=active]:bg-transparent data-[state=active]:text-orange-600 font-medium">
                         Transcription
                       </TabsTrigger>
                     </TabsList>
@@ -503,7 +479,7 @@ export default function LeadsPage() {
                         {/* Summary */}
                         <div>
                           <h3 className="text-sm font-medium text-gray-700 mb-3">Summary</h3>
-                          <div className="bg-teal-50/50 border border-teal-100 rounded-xl p-4">
+                          <div className="bg-orange-50/50 border border-orange-100 rounded-xl p-4">
                             <p className="text-sm text-gray-700 leading-relaxed">
                               {selectedConversationData.analysis?.transcript_summary || 'No summary available yet.'}
                             </p>
@@ -518,7 +494,7 @@ export default function LeadsPage() {
                               variant="default" 
                               className={`rounded-lg ${
                                 selectedConversationData.status === 'done' 
-                                  ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-50 border border-emerald-200' 
+                                  ? 'bg-orange-50 text-orange-700 hover:bg-orange-50 border border-orange-200' 
                                   : 'bg-gray-50 text-gray-600 hover:bg-gray-50 border border-gray-200'
                               }`}
                             >
@@ -543,9 +519,9 @@ export default function LeadsPage() {
                           {selectedConversationData.transcript && selectedConversationData.transcript.length > 0 ? (
                             selectedConversationData.transcript.map((msg, idx) => (
                               <div key={idx} className={`flex ${msg.role === 'agent' ? 'justify-start' : 'justify-end'}`}>
-                                <div className={`max-w-[80%] ${msg.role === 'agent' ? 'bg-white border border-teal-100' : 'bg-teal-50 border border-teal-200'} rounded-xl p-4 shadow-sm`}>
+                                <div className={`max-w-[80%] ${msg.role === 'agent' ? 'bg-white border border-orange-100' : 'bg-orange-50 border border-orange-200'} rounded-xl p-4 shadow-sm`}>
                                   <div className="flex items-center gap-2 mb-2">
-                                    <div className={`w-2 h-2 rounded-full ${msg.role === 'agent' ? 'bg-teal-500' : 'bg-emerald-500'}`} />
+                                    <div className={`w-2 h-2 rounded-full ${msg.role === 'agent' ? 'bg-orange-500' : 'bg-orange-600'}`} />
                                     <p className="text-xs font-medium text-gray-600">
                                       {msg.role === 'agent' ? 'AI Agent' : 'Customer'}
                                     </p>
@@ -579,14 +555,14 @@ export default function LeadsPage() {
 
         {/* Conversation Details Section */}
         {conversationId && conversationData && (
-          <Card className="border border-teal-100 shadow-lg shadow-teal-100/50 rounded-2xl overflow-hidden bg-white">
-            <CardHeader className="border-b border-teal-50 bg-gradient-to-r from-teal-50/50 to-white">
+          <Card className="border border-orange-100 shadow-lg shadow-orange-100/50 rounded-2xl overflow-hidden bg-white">
+            <CardHeader className="border-b border-orange-50 bg-gradient-to-r from-orange-50/50 to-white">
               <div className="flex items-center justify-between">
                 <CardTitle className="text-xl font-semibold text-gray-900 tracking-tight">
                   Call Analytics & Insights
                 </CardTitle>
                 {conversationData.analysis?.call_successful !== undefined && (
-                  <Badge variant={conversationData.analysis.call_successful === 'success' ? 'default' : 'destructive'} className={`text-sm rounded-lg ${conversationData.analysis.call_successful === 'success' ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-50 border border-emerald-200' : ''}`}>
+                  <Badge variant={conversationData.analysis.call_successful === 'success' ? 'default' : 'destructive'} className={`text-sm rounded-lg ${conversationData.analysis.call_successful === 'success' ? 'bg-orange-50 text-orange-700 hover:bg-orange-50 border border-orange-200' : ''}`}>
                     {conversationData.analysis.call_successful === 'success' ? (
                       <><CheckCircle2 className="h-4 w-4 mr-1" /> Successful</>
                     ) : (
@@ -599,10 +575,10 @@ export default function LeadsPage() {
             <CardContent className="p-0">
               <Tabs defaultValue="overview" className="w-full">
                 <TabsList className="w-full justify-start border-b rounded-none bg-gray-50/50 p-0">
-                  <TabsTrigger value="overview" className="rounded-none border-b-2 border-transparent data-[state=active]:border-teal-500 data-[state=active]:bg-transparent data-[state=active]:text-teal-600 font-medium" data-testid="tab-overview">
+                  <TabsTrigger value="overview" className="rounded-none border-b-2 border-transparent data-[state=active]:border-orange-500 data-[state=active]:bg-transparent data-[state=active]:text-orange-600 font-medium" data-testid="tab-overview">
                     Overview
                   </TabsTrigger>
-                  <TabsTrigger value="transcription" className="rounded-none border-b-2 border-transparent data-[state=active]:border-teal-500 data-[state=active]:bg-transparent data-[state=active]:text-teal-600 font-medium" data-testid="tab-transcription">
+                  <TabsTrigger value="transcription" className="rounded-none border-b-2 border-transparent data-[state=active]:border-orange-500 data-[state=active]:bg-transparent data-[state=active]:text-orange-600 font-medium" data-testid="tab-transcription">
                     Transcription
                   </TabsTrigger>
                 </TabsList>
@@ -616,7 +592,7 @@ export default function LeadsPage() {
                       {conversationData.analysis?.transcript_summary ? (
                         <div>
                           <h3 className="text-sm font-medium text-gray-700 mb-3">Call Summary</h3>
-                          <div className="bg-teal-50/50 border border-teal-100 rounded-xl p-4">
+                          <div className="bg-orange-50/50 border border-orange-100 rounded-xl p-4">
                             <p className="text-sm text-gray-700 leading-relaxed">
                               {conversationData.analysis.transcript_summary}
                             </p>
@@ -636,7 +612,7 @@ export default function LeadsPage() {
                         <h3 className="text-sm font-medium text-gray-700 mb-3">Outcome Status</h3>
                         <div className="flex items-center gap-2">
                           {conversationData.analysis?.call_successful === 'success' ? (
-                            <Badge variant="default" className="bg-emerald-50 text-emerald-700 hover:bg-emerald-50 border border-emerald-200 rounded-lg">
+                            <Badge variant="default" className="bg-orange-50 text-orange-700 hover:bg-orange-50 border border-orange-200 rounded-lg">
                               <CheckCircle2 className="h-3 w-3 mr-1" />
                               Successful Engagement
                             </Badge>
@@ -646,7 +622,7 @@ export default function LeadsPage() {
                               Unsuccessful
                             </Badge>
                           ) : (
-                            <Badge variant="secondary" className="bg-teal-50 text-teal-700 rounded-lg">
+                            <Badge variant="secondary" className="bg-orange-50 text-orange-700 rounded-lg">
                               <Clock className="h-3 w-3 mr-1" />
                               Processing...
                             </Badge>
@@ -706,11 +682,11 @@ export default function LeadsPage() {
                     <div className="space-y-4 max-h-[600px] overflow-y-auto">
                       {conversationData.transcript.map((message: any, index: number) => (
                         <div key={index} className={`flex ${message.role === 'agent' ? 'justify-start' : 'justify-end'}`}>
-                          <div className={`max-w-[80%] ${message.role === 'agent' ? 'bg-white border border-teal-100' : 'bg-teal-50 border border-teal-200'} rounded-xl p-4 shadow-sm`}>
+                          <div className={`max-w-[80%] ${message.role === 'agent' ? 'bg-white border border-orange-100' : 'bg-orange-50 border border-orange-200'} rounded-xl p-4 shadow-sm`}>
                             <div className="flex items-center gap-2 mb-2">
-                              <div className={`w-2 h-2 rounded-full ${message.role === 'agent' ? 'bg-teal-500' : 'bg-emerald-500'}`} />
+                              <div className={`w-2 h-2 rounded-full ${message.role === 'agent' ? 'bg-orange-500' : 'bg-orange-600'}`} />
                               <p className="text-xs font-medium text-gray-600">
-                                {message.role === 'agent' ? 'AI NEXT Agent' : 'Customer'}
+                                {message.role === 'agent' ? 'Trendyol Agent' : 'Customer'}
                               </p>
                             </div>
                             <p className="text-sm text-gray-700 leading-relaxed whitespace-pre-wrap">
