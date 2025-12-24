@@ -1200,6 +1200,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Cutoff timestamp for showing only NEW conversations (set to server startup time)
+  const conversationCutoffTimestamp = Math.floor(Date.now() / 1000);
+  console.log(`Conversation history cutoff set to: ${new Date(conversationCutoffTimestamp * 1000).toISOString()}`);
+
   // List conversations from ElevenLabs
   app.get("/api/calls/conversations", async (req, res) => {
     try {
@@ -1210,9 +1214,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Hardcoded agent ID for phone number +19789499707
       const agentId = "agent_5501kcrkrckzes7t20q0xzgwpanx";
       const pageSize = parseInt(req.query.page_size as string) || 50;
-      
-      // Only show conversations from December 24, 2024 onwards (when this feature was enabled)
-      const startTimeFilter = 1735041600; // December 24, 2024 00:00:00 UTC
 
       // Build URL with agent_id filter
       const url = `https://api.elevenlabs.io/v1/convai/conversations?page_size=${pageSize}&agent_id=${agentId}`;
@@ -1236,10 +1237,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const conversationsData = await response.json();
       
-      // Filter conversations to only include those from the start date onwards
+      // Filter conversations to only include those from server startup onwards
       const filteredConversations = conversationsData.conversations?.filter((conv: any) => {
         const startTime = conv.start_time_unix_secs || conv.metadata?.start_time_unix_secs || 0;
-        return startTime >= startTimeFilter;
+        return startTime >= conversationCutoffTimestamp;
       }) || [];
       
       res.json({ 
