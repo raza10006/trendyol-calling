@@ -1188,6 +1188,47 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // List conversations from ElevenLabs
+  app.get("/api/calls/conversations", async (req, res) => {
+    try {
+      if (!process.env.ELEVENLABS_API_KEY) {
+        return res.status(500).json({ message: "ElevenLabs API key not configured" });
+      }
+
+      const agentId = process.env.ELEVENLABS_AGENT_ID;
+      if (!agentId) {
+        return res.status(500).json({ message: "ElevenLabs Agent ID not configured" });
+      }
+
+      const pageSize = parseInt(req.query.page_size as string) || 20;
+
+      // Fetch conversation list from ElevenLabs
+      const response = await fetch(
+        `https://api.elevenlabs.io/v1/convai/conversations?agent_id=${agentId}&page_size=${pageSize}`,
+        {
+          headers: {
+            'xi-api-key': process.env.ELEVENLABS_API_KEY,
+          },
+        }
+      );
+
+      if (!response.ok) {
+        const errorText = await response.text();
+        console.error(`ElevenLabs conversations list failed: HTTP ${response.status} - ${errorText}`);
+        return res.status(response.status).json({ 
+          message: "Failed to fetch conversations",
+          error: errorText 
+        });
+      }
+
+      const conversationsData = await response.json();
+      res.json(conversationsData);
+    } catch (error) {
+      console.error('Get conversations list error:', error);
+      res.status(500).json({ message: "Failed to get conversations list" });
+    }
+  });
+
   // Actions endpoints
   app.post("/api/actions/send-sms", requireAuth, requireActiveSubscription, async (req, res) => {
     try {
