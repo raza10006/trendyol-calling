@@ -538,7 +538,7 @@ export default function LeadsPage() {
                     </TabsContent>
 
                     <TabsContent value="transcription" className="flex-1 overflow-hidden p-0">
-                      <ScrollArea className="h-full">
+                      <ScrollArea className="h-[50vh] max-h-[500px]">
                         <div className="p-6 space-y-4">
                           {selectedConversationData.transcript && selectedConversationData.transcript.length > 0 ? (
                             selectedConversationData.transcript.map((msg, idx) => (
