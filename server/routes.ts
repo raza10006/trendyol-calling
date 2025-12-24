@@ -1207,14 +1207,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(500).json({ message: "ElevenLabs API key not configured" });
       }
 
-      const agentId = process.env.ELEVENLABS_AGENT_ID;
-      const pageSize = parseInt(req.query.page_size as string) || 20;
+      // Hardcoded agent ID for phone number +19789499707
+      const agentId = "agent_5501kcrkrckzes7t20q0xzgwpanx";
+      const pageSize = parseInt(req.query.page_size as string) || 50;
+      
+      // Only show conversations from December 24, 2024 onwards (when this feature was enabled)
+      const startTimeFilter = 1735041600; // December 24, 2024 00:00:00 UTC
 
-      // Build URL with optional agent_id filter
-      let url = `https://api.elevenlabs.io/v1/convai/conversations?page_size=${pageSize}`;
-      if (agentId) {
-        url += `&agent_id=${agentId}`;
-      }
+      // Build URL with agent_id filter
+      const url = `https://api.elevenlabs.io/v1/convai/conversations?page_size=${pageSize}&agent_id=${agentId}`;
 
       // Fetch conversation list from ElevenLabs
       const response = await fetch(url, {
@@ -1227,24 +1228,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const errorText = await response.text();
         console.error(`ElevenLabs conversations list failed: HTTP ${response.status} - ${errorText}`);
         
-        // If agent_id filter fails, try without it
-        if (response.status === 404 && agentId) {
-          console.log('Retrying without agent_id filter...');
-          const fallbackResponse = await fetch(
-            `https://api.elevenlabs.io/v1/convai/conversations?page_size=${pageSize}`,
-            {
-              headers: {
-                'xi-api-key': process.env.ELEVENLABS_API_KEY,
-              },
-            }
-          );
-          
-          if (fallbackResponse.ok) {
-            const fallbackData = await fallbackResponse.json();
-            return res.json(fallbackData);
-          }
-        }
-        
         return res.status(response.status).json({ 
           message: "Failed to fetch conversations",
           error: errorText 
@@ -1252,7 +1235,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const conversationsData = await response.json();
-      res.json(conversationsData);
+      
+      // Filter conversations to only include those from the start date onwards
+      const filteredConversations = conversationsData.conversations?.filter((conv: any) => {
+        const startTime = conv.start_time_unix_secs || conv.metadata?.start_time_unix_secs || 0;
+        return startTime >= startTimeFilter;
+      }) || [];
+      
+      res.json({ 
+        ...conversationsData, 
+        conversations: filteredConversations 
+      });
     } catch (error) {
       console.error('Get conversations list error:', error);
       res.status(500).json({ message: "Failed to get conversations list" });
