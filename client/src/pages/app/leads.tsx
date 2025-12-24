@@ -218,10 +218,10 @@ export default function LeadsPage() {
               
               <div className="bg-gradient-to-br from-white to-orange-50/30 border border-orange-100 rounded-2xl p-5 shadow-sm hover:shadow-lg hover:border-orange-200 transition-all duration-300 group">
                 <div className="bg-gradient-to-br from-orange-500 to-orange-600 rounded-xl w-10 h-10 flex items-center justify-center mb-3 shadow-md shadow-orange-200 group-hover:scale-105 transition-transform">
-                  <Zap className="h-5 w-5 text-white" />
+                  <Truck className="h-5 w-5 text-white" />
                 </div>
-                <h3 className="text-sm font-semibold text-gray-900 mb-1">Real-Time & Multilingual</h3>
-                <p className="text-xs text-gray-500 leading-relaxed">Instant AI responses in any language. Speaks the customer's native language fluently.</p>
+                <h3 className="text-sm font-semibold text-gray-900 mb-1">Delivery Support</h3>
+                <p className="text-xs text-gray-500 leading-relaxed">Handle delivery issues, missing packages, and coordinate with carriers in real-time.</p>
               </div>
             </div>
 
