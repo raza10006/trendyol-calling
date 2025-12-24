@@ -572,30 +572,6 @@ export default function LeadsPage() {
                     </TabsContent>
                   </Tabs>
                 </div>
-
-                {/* Metadata Sidebar */}
-                <div className="w-full lg:w-64 bg-gray-50 border-t lg:border-t-0 lg:border-l border-gray-200 p-6 space-y-5">
-                  <h3 className="text-sm font-medium text-gray-700">Metadata</h3>
-                  
-                  <div className="space-y-4">
-                    <div>
-                      <p className="text-xs text-gray-400 mb-1">Date</p>
-                      <p className="text-sm font-medium text-gray-900">
-                        {formatDate(selectedConversationData.metadata?.start_time_unix_secs)}
-                      </p>
-                    </div>
-
-                    <div>
-                      <p className="text-xs text-gray-400 mb-1">Connection duration</p>
-                      <div className="flex items-center gap-1">
-                        <Clock className="h-4 w-4 text-gray-400" />
-                        <p className="text-sm font-medium text-gray-900">
-                          {formatDuration(selectedConversationData.metadata?.call_duration_secs)}
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-                </div>
               </div>
             ) : null}
           </DialogContent>
