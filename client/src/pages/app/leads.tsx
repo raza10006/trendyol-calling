@@ -185,40 +185,43 @@ export default function LeadsPage() {
         <div className="p-8 lg:p-12 bg-white border-r border-gray-100">
           <div className="max-w-xl">
             {/* Trendyol Contact Center Badge */}
-            <div className="inline-flex items-center gap-2 bg-orange-50 border border-orange-100 rounded-full px-4 py-2 mb-8">
-              <Phone className="h-4 w-4 text-orange-600" />
-              <span className="text-sm font-medium text-orange-700">Trendyol Contact Center</span>
+            <div className="inline-flex items-center gap-2 bg-gradient-to-r from-orange-500 to-orange-600 rounded-full px-4 py-2 mb-8 shadow-lg shadow-orange-200">
+              <Phone className="h-4 w-4 text-white" />
+              <span className="text-sm font-semibold text-white tracking-wide">Trendyol Contact Center</span>
             </div>
 
             {/* Main Heading */}
-            <h1 className="text-4xl lg:text-5xl font-semibold text-gray-900 mb-10 leading-tight tracking-tight">
-              Your <span className="text-orange-500">AI Contact Center</span> for<br />Customer Support
+            <h1 className="text-4xl lg:text-5xl font-bold text-gray-900 mb-4 leading-tight tracking-tight">
+              Your <span className="bg-gradient-to-r from-orange-500 to-orange-600 bg-clip-text text-transparent">AI Contact Center</span> for<br />Customer Support
             </h1>
+            <p className="text-lg text-gray-500 mb-10 leading-relaxed">
+              Enterprise-grade AI voice agents handling customer inquiries 24/7 with human-like conversations.
+            </p>
 
             {/* Feature Cards */}
             <div className="grid grid-cols-3 gap-4 mb-8">
-              <div className="bg-white border border-gray-200 rounded-2xl p-5 shadow-sm hover:shadow-md transition-shadow">
-                <div className="bg-orange-50 rounded-xl w-10 h-10 flex items-center justify-center mb-3">
-                  <Package className="h-5 w-5 text-orange-600" />
+              <div className="bg-gradient-to-br from-white to-orange-50/30 border border-orange-100 rounded-2xl p-5 shadow-sm hover:shadow-lg hover:border-orange-200 transition-all duration-300 group">
+                <div className="bg-gradient-to-br from-orange-500 to-orange-600 rounded-xl w-10 h-10 flex items-center justify-center mb-3 shadow-md shadow-orange-200 group-hover:scale-105 transition-transform">
+                  <Package className="h-5 w-5 text-white" />
                 </div>
                 <h3 className="text-sm font-semibold text-gray-900 mb-1">Order Tracking</h3>
                 <p className="text-xs text-gray-500 leading-relaxed">Instantly check order status, shipping details, and delivery timelines for customers.</p>
               </div>
               
-              <div className="bg-white border border-gray-200 rounded-2xl p-5 shadow-sm hover:shadow-md transition-shadow">
-                <div className="bg-orange-50 rounded-xl w-10 h-10 flex items-center justify-center mb-3">
-                  <RotateCcw className="h-5 w-5 text-orange-600" />
+              <div className="bg-gradient-to-br from-white to-orange-50/30 border border-orange-100 rounded-2xl p-5 shadow-sm hover:shadow-lg hover:border-orange-200 transition-all duration-300 group">
+                <div className="bg-gradient-to-br from-orange-500 to-orange-600 rounded-xl w-10 h-10 flex items-center justify-center mb-3 shadow-md shadow-orange-200 group-hover:scale-105 transition-transform">
+                  <RotateCcw className="h-5 w-5 text-white" />
                 </div>
                 <h3 className="text-sm font-semibold text-gray-900 mb-1">Refunds & Cancellations</h3>
                 <p className="text-xs text-gray-500 leading-relaxed">Process refund requests and order cancellations with automated eligibility checks.</p>
               </div>
               
-              <div className="bg-white border border-gray-200 rounded-2xl p-5 shadow-sm hover:shadow-md transition-shadow">
-                <div className="bg-orange-50 rounded-xl w-10 h-10 flex items-center justify-center mb-3">
-                  <Truck className="h-5 w-5 text-orange-600" />
+              <div className="bg-gradient-to-br from-white to-orange-50/30 border border-orange-100 rounded-2xl p-5 shadow-sm hover:shadow-lg hover:border-orange-200 transition-all duration-300 group">
+                <div className="bg-gradient-to-br from-orange-500 to-orange-600 rounded-xl w-10 h-10 flex items-center justify-center mb-3 shadow-md shadow-orange-200 group-hover:scale-105 transition-transform">
+                  <Zap className="h-5 w-5 text-white" />
                 </div>
-                <h3 className="text-sm font-semibold text-gray-900 mb-1">Delivery Support</h3>
-                <p className="text-xs text-gray-500 leading-relaxed">Handle delivery issues, missing packages, and coordinate with carriers in real-time.</p>
+                <h3 className="text-sm font-semibold text-gray-900 mb-1">Real-Time & Multilingual</h3>
+                <p className="text-xs text-gray-500 leading-relaxed">Instant AI responses in any language. Speaks the customer's native language fluently.</p>
               </div>
             </div>
 
@@ -253,7 +256,7 @@ export default function LeadsPage() {
                 </div>
                 <h2 className="text-2xl font-semibold text-gray-900 mb-2 tracking-tight">Inbound Call</h2>
                 <p className="text-gray-500">
-                  Test the AI customer service agent
+                  Get a call from AI customer support
                 </p>
               </div>
 
@@ -284,7 +287,7 @@ export default function LeadsPage() {
                 <Input
                   id="name-input"
                   type="text"
-                  placeholder="Mert Yilmaz"
+                  placeholder="Hakan Yilmaz"
                   value={contactName}
                   onChange={(e) => setContactName(e.target.value)}
                   className="h-12 border-gray-200 focus:border-orange-500 focus:ring-orange-500 rounded-xl bg-orange-50/50"
